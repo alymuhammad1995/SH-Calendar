@@ -62,6 +62,20 @@ for dow, day, _ in aliases:
         fails.append('alias Ic%s_%s has no icon of its own' % (dow, day))
         break
 
+# The adaptive icon's foreground is a vector, so no launcher density has to scale a raster up:
+# the glyphs live in res/drawable as 108dp vector drawables, and every face layer-list uses them.
+for word in ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'):
+    if not (root / ('res/drawable/ic_vword_%s.xml' % word)).exists():
+        fails.append('missing vector day name ic_vword_%s' % word)
+for day in range(1, 32):
+    if not (root / ('res/drawable/ic_vnum_%02d.xml' % day)).exists():
+        fails.append('missing vector numeral ic_vnum_%02d' % day)
+for face in (root / 'res/drawable').glob('ic_face_*.xml'):
+    text = face.read_text(encoding='utf-8')
+    if '@drawable/ic_vword_' not in text or '@drawable/ic_vnum_' not in text:
+        fails.append('%s is not built from the vector glyphs' % face.name)
+        break
+
 # The app carries its own typefaces: four pairings he can pick between in settings, every family
 # under the SIL Open Font License, bundled rather than downloaded.
 for needed in ('inter_regular', 'inter_medium', 'inter_bold', 'inter_light',
