@@ -3,6 +3,7 @@ package com.aly.hijricalendar;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Keeps the user's occasions on the phone, in the app's own private storage. */
@@ -66,6 +67,26 @@ public final class PersonalStore {
         }
         if (!found) entries.add(entry);
         save(context, entries);
+    }
+
+    /**
+     * Writes the words he put on one occasion's card. The occasion itself does not change, so
+     * nothing about it moves in the calendar; only this phone's copy of the greeting does.
+     */
+    public static void setGreeting(Context context, String id, String greeting) {
+        List<PersonalEntries.Entry> entries = all(context);
+        List<PersonalEntries.Entry> updated = new ArrayList<PersonalEntries.Entry>();
+        boolean changed = false;
+        for (PersonalEntries.Entry entry : entries) {
+            if (entry.id.equals(id)) {
+                PersonalEntries.Entry withWords = entry.withGreeting(greeting);
+                if (!withWords.greeting.equals(entry.greeting)) changed = true;
+                updated.add(withWords);
+            } else {
+                updated.add(entry);
+            }
+        }
+        if (changed) save(context, updated);
     }
 
     public static void remove(Context context, String id) {

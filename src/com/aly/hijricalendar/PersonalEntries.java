@@ -10,7 +10,7 @@ import java.util.Set;
  * The user's own occasions. Stored as one line per entry so the format needs no library
  * and can be tested on a plain JVM:
  *
- *   id|name|calendar|year|month|day|repeat|updatedAt|kind
+ *   id|name|calendar|year|month|day|repeat|updatedAt|kind|greeting
  *
  * calendar is "h" for a Hijri date or "g" for a Gregorian one. A Hijri entry keeps its Hijri
  * date and therefore moves with the sighting adjustment; a Gregorian entry never moves.
@@ -38,6 +38,8 @@ public final class PersonalEntries {
         public final boolean repeat;
         /** When this occasion was last changed, or 0 for one written before the field existed. */
         public final long updatedAt;
+        /** The words he wrote on this occasion's card, or "" to use the occasion's own greeting. */
+        public final String greeting;
 
         public Entry(String id, String name, boolean hijri, int year, int month, int day, boolean repeat) {
             this(id, name, hijri, year, month, day, repeat, 0L);
@@ -50,6 +52,11 @@ public final class PersonalEntries {
 
         public Entry(String id, String name, String kind, boolean hijri, int year, int month, int day,
                      boolean repeat, long updatedAt) {
+            this(id, name, kind, hijri, year, month, day, repeat, updatedAt, "");
+        }
+
+        public Entry(String id, String name, String kind, boolean hijri, int year, int month, int day,
+                     boolean repeat, long updatedAt, String greeting) {
             this.id = id;
             this.name = name;
             this.kind = kind == null ? OccasionKind.OTHER : kind;
@@ -59,11 +66,21 @@ public final class PersonalEntries {
             this.day = day;
             this.repeat = repeat;
             this.updatedAt = updatedAt;
+            this.greeting = greeting == null ? "" : greeting;
         }
 
         /** The same occasion with a fresh change time, for every path that edits one. */
         public Entry touched(long when) {
-            return new Entry(id, name, kind, hijri, year, month, day, repeat, when);
+            return new Entry(id, name, kind, hijri, year, month, day, repeat, when, greeting);
+        }
+
+        /**
+         * The same occasion with different words on its card. The change time is left alone on
+         * purpose: the greeting is only ever read on this phone, so rewriting it must not make the
+         * calendar copy look newer and start a sync over words that are not in it.
+         */
+        public Entry withGreeting(String words) {
+            return new Entry(id, name, kind, hijri, year, month, day, repeat, updatedAt, words);
         }
     }
 
@@ -102,7 +119,8 @@ public final class PersonalEntries {
                     .append(entry.day).append('|')
                     .append(entry.repeat ? '1' : '0').append('|')
                     .append(entry.updatedAt).append('|')
-                    .append(escape(entry.kind))
+                    .append(escape(entry.kind)).append('|')
+                    .append(escape(entry.greeting))
                     .append('\n');
         }
         return out.toString();
@@ -134,9 +152,10 @@ public final class PersonalEntries {
                 }
                 String kind = parts.length >= 9 ? unescape(parts[8]) : OccasionKind.OTHER;
                 if (kind.length() == 0) kind = OccasionKind.OTHER;
+                String greeting = parts.length >= 10 ? unescape(parts[9]) : "";
                 if (id.length() == 0 || name.length() == 0) continue;
                 if (month < 1 || month > 12 || day < 1 || day > 31) continue;
-                entries.add(new Entry(id, name, kind, hijri, year, month, day, repeat, updatedAt));
+                entries.add(new Entry(id, name, kind, hijri, year, month, day, repeat, updatedAt, greeting));
             } catch (Throwable ignored) {
                 // skip the damaged line
             }
@@ -166,7 +185,7 @@ public final class PersonalEntries {
         parts.add(current.toString());
         // seven fields is a line written before the change time existed, eight before the kind,
         // nine is current; anything else is not one of ours
-        if (parts.size() != 7 && parts.size() != 8 && parts.size() != 9) return null;
+        if (parts.size() < 7 || parts.size() > 10) return null;
         return parts.toArray(new String[0]);
     }
 

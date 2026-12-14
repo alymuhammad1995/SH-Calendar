@@ -1491,6 +1491,27 @@ public class MainActivity extends Activity {
         return ShareCard.content(words, cardDay, adjust, ar, hijriLeads, mode);
     }
 
+    /**
+     * Remembers the words he shared, and forgets them when they are only the occasion's own
+     * greeting again, so a change of language or of the greeting table reaches him next time.
+     */
+    private void saveGreeting(PersonalEntries.Entry entry, Occasions.Event event, String typed, String fallback) {
+        String words = typed == null ? "" : typed.trim();
+        boolean custom = words.length() > 0 && !words.equals(fallback);
+        if (entry != null) {
+            PersonalStore.setGreeting(this, entry.id, custom ? words : "");
+        } else if (event != null) {
+            Settings.setBuiltInGreeting(this, greetingKey(event), custom ? words : "");
+        }
+    }
+
+    /** The key a built-in occasion's greeting is remembered under. */
+    private String greetingKey(Occasions.Event event) {
+        if (event == null) return "none";
+        // a country's occasion is a different occasion in a different country
+        return event.isCountry() ? event.kind + ":" + Settings.country(this) : String.valueOf(event.kind);
+    }
+
     /** The greeting the field starts with, which is the one the occasion asks for. */
     private String startGreeting(PersonalEntries.Entry entry, Occasions.Event event) {
         if (entry != null) return Greetings.own(OccasionKind.resolve(entry.kind, entry.name), ar);
@@ -1521,7 +1542,11 @@ public class MainActivity extends Activity {
         // The day the card is about: his occasion's next occurrence, or the calendar's own day.
         int occurrence = entry != null ? PersonalEntries.nextOccurrence(entry, todayReal, adjust) : realDay;
         final int cardDay = occurrence > 0 ? occurrence : todayReal;
-        final String startText = startGreeting(entry, event);
+        final String defaultText = startGreeting(entry, event);
+        // The words he wrote last time on this same occasion, or the occasion's own greeting when
+        // he never changed them. The same occasion comes round again, so the card should too.
+        String remembered = entry != null ? entry.greeting : Settings.builtInGreeting(this, greetingKey(event));
+        final String startText = remembered.length() > 0 ? remembered : defaultText;
 
         // The greeting is his to write. It starts as the occasion's greeting, and the card carries
         // whatever he types, capped at forty characters so the headline always fits the card.
@@ -1553,6 +1578,16 @@ public class MainActivity extends Activity {
         greetingRow.setPadding(0, 0, 0, dp(10));
         greetingRow.addView(greeting, weightParams(1, ViewGroup.LayoutParams.WRAP_CONTENT));
         greetingRow.addView(greetingCount);
+        TextView greetingReset = text(t("استعادة", "Reset"), 11, TEAL_TEXT, true);
+        greetingReset.setPadding(dp(10), 0, dp(2), 0);
+        greetingReset.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                // back to the greeting the occasion asks for, and the remembered words are dropped
+                greeting.setText(defaultText);
+                greeting.setSelection(greeting.getText().length());
+            }
+        });
+        greetingRow.addView(greetingReset);
         box.addView(greetingRow);
         box.addView(preview, previewParams);
 
@@ -1622,6 +1657,8 @@ public class MainActivity extends Activity {
                 ShareCard.Content content = typedContent(greeting.getText().toString(), startText,
                         cardDay, leads[0] == 1, mode);
                 preview.setLayout(ShareCard.layout(preview, shape[0], colour[0], content, ar));
+                // sharing is the moment his words are worth remembering for next time
+                saveGreeting(entry, event, greeting.getText().toString(), defaultText);
                 android.graphics.Bitmap bitmap = preview.toBitmap();
                 if (bitmap == null) {
                     toast(t("مش عارف أجهّز الصورة", "Could not prepare the picture"));
@@ -1908,8 +1945,11 @@ public class MainActivity extends Activity {
                     // a new or edited occasion carries the moment it changed, which is what the
                     // merge compares; without it every copy looks equally old
                     long changedAt = System.currentTimeMillis();
+                    // the words on its card belong to the occasion and survive an edit of the
+                    // occasion itself
+                    String keptGreeting = existing != null ? existing.greeting : "";
                     PersonalEntries.Entry saved = new PersonalEntries.Entry(id, label, kind[0], hijriKind[0],
-                            year, month, day, repeat.isChecked(), changedAt);
+                            year, month, day, repeat.isChecked(), changedAt, keptGreeting);
                     if (existing != null) PersonalStore.replace(MainActivity.this, saved);
                     else PersonalStore.add(MainActivity.this, saved);
                     int picked = leadSpin.getSelectedItemPosition();

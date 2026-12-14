@@ -154,6 +154,23 @@ public class TestSuite {
         PersonalEntries.Entry e = new PersonalEntries.Entry("o17", "عيد ميلاد", true, 1448, 9, 15, true);
         String marker = OccasionMarker.description(e);
         PersonalEntries.Entry back = OccasionMarker.parse(marker);
+        // the greeting he writes is stored with the occasion and survives a round trip
+        PersonalEntries.Entry said = new PersonalEntries.Entry("o18", "عيد ميلاد", OccasionKind.BIRTHDAY,
+                false, 2027, 1, 6, true, 1234L, "كل سنة وإنت طيب يا أحمد");
+        String saved = PersonalEntries.serialize(java.util.Collections.singletonList(said));
+        java.util.List<PersonalEntries.Entry> readBack = PersonalEntries.parse(saved);
+        check("the greeting survives the file", readBack.size() == 1
+                && readBack.get(0).greeting.equals("كل سنة وإنت طيب يا أحمد"), saved);
+        check("the rest of the occasion survives too", readBack.size() == 1
+                && readBack.get(0).id.equals("o18") && readBack.get(0).kind.equals(OccasionKind.BIRTHDAY)
+                && readBack.get(0).updatedAt == 1234L, "");
+        check("a line without a greeting still reads",
+                PersonalEntries.parse("o19|ذكرى|h|1448|7|4|1|99|anniversary").size() == 1
+                        && PersonalEntries.parse("o19|ذكرى|h|1448|7|4|1|99|anniversary").get(0).greeting.length() == 0, "");
+        check("a greeting with a bar survives", PersonalEntries.parse(PersonalEntries.serialize(
+                java.util.Collections.singletonList(said.withGreeting("a|b\nc")))).get(0).greeting.equals("a|b\nc"), "");
+        check("changing the words does not touch the change time", said.withGreeting("x").updatedAt == 1234L, "");
+
         check("marker round trips", back != null && back.id.equals("o17") && back.hijri
                 && back.year == 1448 && back.month == 9 && back.day == 15 && back.repeat);
 

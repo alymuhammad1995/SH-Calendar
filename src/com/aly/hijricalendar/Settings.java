@@ -210,6 +210,20 @@ public final class Settings {
         prefs(context).edit().putString(KEY_UPDATE_SNOOZED, version == null ? "" : version).apply();
     }
 
+    /**
+     * The words he wrote on a built-in occasion's card, or "" when he never changed them. Keyed by
+     * the occasion and, for a country's occasion, the country, so Egypt's national greeting is not
+     * used for another country's.
+     */
+    public static String builtInGreeting(Context context, String key) {
+        String value = prefs(context).getString("greeting_" + key, "");
+        return value == null ? "" : value;
+    }
+
+    public static void setBuiltInGreeting(Context context, String key, String greeting) {
+        prefs(context).edit().putString("greeting_" + key, greeting == null ? "" : greeting).apply();
+    }
+
     /** Whether digits are drawn Arabic-Indic right now: Arabic language with the Arabic choice. */
     public static boolean arabicIndic(Context context) {
         return isArabic(context) && numeralStyle(context) == 0;
