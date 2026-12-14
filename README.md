@@ -27,6 +27,17 @@ client id itself is public (it ships inside every built APK); the app only reads
 this file to build the redirect. Without the file the build still works and the account backup
 reports that it is not configured.
 
+## Releases
+
+Every version is published as a GitHub release, named for its version and tagged the same, with
+that version's APK attached:
+
+https://github.com/alymuhammad1995/hijri-calendar-aly/releases
+
+The top release is the newest version. Each asset is named for the version it was built from, and
+the release notes carry that file's size and sha256, so a download can be checked against the build
+it claims to be.
+
 ## Checks
 
 ```sh
