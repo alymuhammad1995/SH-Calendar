@@ -54,7 +54,7 @@ public final class WidgetReview {
             monthStart = HijriCal.toDayNumber(h[0], h[1], 1);
             length = HijriCal.monthLength(h[0], h[1]);
             title = HijriCal.hijriMonthName(h[1], arabic) + " " + digits(String.valueOf(h[0]), arabic)
-                    + (arabic ? " هـ" : " AH");
+                    + (arabic ? " ه" : " AH");
         }
         int first = 6;   // Saturday, the app's default for Egypt
         double k = size / 480.0;

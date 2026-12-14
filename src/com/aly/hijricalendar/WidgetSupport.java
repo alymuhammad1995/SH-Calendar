@@ -137,7 +137,9 @@ public final class WidgetSupport {
         }
 
         String weekday = HijriCal.weekdayName(today, ar);
-        String yearSuffix = ar ? " هـ" : " AH";
+        // the isolated heh, not heh+tatweel: Plex draws the tatweel as a long tail that runs
+        // into the year at widget size, and the two never read as one clean mark
+        String yearSuffix = ar ? " ه" : " AH";
         int[] greg = HijriCal.dayNumberToGreg(today);
 
         if (provider == WidgetMonth.class || provider == WidgetMonthGreg.class) {

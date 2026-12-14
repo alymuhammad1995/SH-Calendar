@@ -74,7 +74,7 @@ public final class WidgetPreviews {
         } else {
             monthStart = HijriCal.toDayNumber(h[0], h[1], 1);
             length = HijriCal.monthLength(h[0], h[1]);
-            title = HijriCal.hijriMonthName(h[1], true) + " " + h[0] + " هـ";
+            title = HijriCal.hijriMonthName(h[1], true) + " " + h[0] + " ه";
         }
         int first = 6;   // Saturday, the app's default for Egypt
         double k = size / 480.0;   // the old previews were drawn on a 480px grid
@@ -138,7 +138,7 @@ public final class WidgetPreviews {
         String day = Numerals.apply(String.valueOf(gregorian ? greg[2] : h[2]));
         String month = Numerals.apply(gregorian
                 ? HijriCal.gregMonthName(greg[1], true) + " " + greg[0]
-                : HijriCal.hijriMonthName(h[1], true) + " " + h[0] + " هـ");
+                : HijriCal.hijriMonthName(h[1], true) + " " + h[0] + " ه");
 
         g.setFont(arabic.deriveFont((float) (30 * k)));
         FontMetrics fm = g.getFontMetrics();
