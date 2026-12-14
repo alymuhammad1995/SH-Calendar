@@ -73,6 +73,20 @@ public class TestSuite {
         check("an hour later is not due", !Update.due(1000L, 1000L + 3600000L), "");
         check("a day later is due", Update.due(1000L, 1000L + Update.INTERVAL_MS), "");
         check("a clock that went backwards is due", Update.due(2000L, 1000L), "");
+
+        // The notice is remembered while it is unanswered, so these are the rules that decide
+        // whether it comes back after the screen it was on was rebuilt.
+        check("an unanswered newer version is offered", Update.shouldOffer("2.16.10", "2.16.9", ""), "");
+        check("a version already installed is not offered", !Update.shouldOffer("2.16.9", "2.16.9", ""), "");
+        check("an older offer is dropped after updating", !Update.shouldOffer("2.16.9", "2.16.10", ""), "");
+        check("nothing offered is never offered", !Update.shouldOffer("", "2.16.9", ""), "");
+        check("a null offer is never offered", !Update.shouldOffer(null, "2.16.9", null), "");
+        check("the version he said later to is not offered again",
+                !Update.shouldOffer("2.16.10", "2.16.9", "2.16.10"), "");
+        check("a version newer than the one he put off is offered",
+                Update.shouldOffer("2.17", "2.16.9", "2.16.10"), "");
+        check("saying later to an older one does not silence a newer one",
+                Update.shouldOffer("2.16.10", "2.16.9", "2.16.8"), "");
     }
 
     /**

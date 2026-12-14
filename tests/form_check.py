@@ -64,6 +64,34 @@ with open("res/values/ids.xml", encoding="utf-8") as handle:
 if 'name="home_scroll"' not in ids:
     problems.append("res/values/ids.xml has no home_scroll id")
 
+# 6. the update notice is never shown and then destroyed in the same breath. recreate() replaces
+# the activity, and a dialog belongs to the activity that showed it, so the notice flashed and
+# vanished before either answer could be tapped. Whatever rebuilds a screen must wait for the
+# answer, and the finding itself is kept in settings so a rebuild cannot swallow it.
+for path in ("MainActivity.java", "SettingsActivity.java"):
+    text = read(path)
+    if "UpdateCheck.prompt(" not in text:
+        continue
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if "UpdateCheck.prompt(" not in line:
+            continue
+        following = "\n".join(lines[index + 1:index + 21])
+        at_rebuild = min([following.find(shape) for shape in ("recreate();", "rebuild();")
+                          if following.find(shape) >= 0] or [-1])
+        if at_rebuild >= 0 and "onDismiss" not in following[:at_rebuild]:
+            problems.append("%s:%d shows the update notice and rebuilds the screen beside it; "
+                            "a rebuild takes the notice with it, so the rebuild waits for the answer"
+                            % (path, index + 1))
+settings = read("SettingsActivity.java")
+if "UpdateCheck.prompt(" in settings and "setOnDismissListener" not in settings:
+    problems.append("SettingsActivity shows the update notice without waiting for its answer")
+main_text = read("MainActivity.java")
+if "Settings.updateOffered(" not in main_text or "Update.shouldOffer(" not in main_text:
+    problems.append("the home screen does not put an unanswered update notice back after a rebuild")
+if "Settings.setUpdateOffered(" not in read("UpdateCheck.java"):
+    problems.append("a newer version is shown but not remembered, so a rebuild loses it")
+
 for problem in problems:
     print("form check: " + problem)
 print("form checks: %d problem(s)" % len(problems))

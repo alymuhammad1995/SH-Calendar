@@ -114,6 +114,9 @@ public class MainActivity extends Activity {
     private boolean rebuiltForData;
     private boolean countryPrompted;
     private boolean restoreOffered;
+    private AlertDialog updateDialog;
+    /** Whether this screen is actually in front, so a dialog shown on it will be seen. */
+    private boolean resumed;
 
     private String t(String arabic, String english) {
         return ar ? arabic : english;
@@ -2422,6 +2425,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         // The gate was armed at the end of buildUi with the generation this screen was built
         // from, so the first resume never rebuilds. Rebuilding on the first resume made the
         // screen rebuild itself forever, which is the flicker on open.
@@ -2435,11 +2439,22 @@ public class MainActivity extends Activity {
             // one quiet request a day at most: it says something only when there is a newer version
             UpdateCheck.maybeCheck(this, new UpdateCheck.Listener() {
                 public void onResult(String version, String link) {
-                    if (version.length() > 0 && !isFinishing()) {
-                        UpdateCheck.prompt(MainActivity.this, version, link);
-                    }
+                    if (version.length() > 0) showUpdateNotice(version, link);
                 }
             });
+        }
+        // A notice that was on screen when this screen was rebuilt is put back rather than lost.
+        // The finding is remembered, so a rebuild, a rotation or a screen that replaces itself can
+        // not swallow the one thing that tells him a newer version exists.
+        String offered = Settings.updateOffered(this);
+        if (offered.length() > 0) {
+            if (Settings.updateCheck(this)
+                    && Update.shouldOffer(offered, UpdateCheck.versionName(this), Settings.updateSnoozed(this))) {
+                showUpdateNotice(offered, Settings.updateOfferedLink(this));
+            } else {
+                // he has updated, or said later to it: there is nothing left to offer
+                Settings.clearUpdateOffered(this);
+            }
         }
         if (!occasionSyncRan) {
             occasionSyncRan = true;
@@ -2459,6 +2474,23 @@ public class MainActivity extends Activity {
             accountAsked = true;
             maybeAskForAccount();
         }
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
+    }
+
+    /**
+     * Puts the notice up, unless it is already up. Only one is ever on screen: the remembered offer
+     * and the answer of a fresh check can both arrive in the same second. A check that answers
+     * while he is elsewhere leaves the offer standing, and the next resume puts it up.
+     */
+    private void showUpdateNotice(String version, String link) {
+        if (!resumed || isFinishing()) return;
+        if (updateDialog != null && updateDialog.isShowing()) return;
+        updateDialog = UpdateCheck.prompt(this, version, link);
     }
 
     private View searchCard() {

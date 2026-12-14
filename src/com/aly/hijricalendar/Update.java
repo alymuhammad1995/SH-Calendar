@@ -62,6 +62,19 @@ public final class Update {
         return compare(version, current) > 0;
     }
 
+    /**
+     * Whether a version that was already found should still be put in front of him. It has to be
+     * newer than what is installed, and it must not be one he already answered "later" to; a
+     * version newer than that one is offered again. This is what lets the notice be remembered
+     * instead of lost when the screen it was on is rebuilt underneath it.
+     */
+    public static boolean shouldOffer(String offered, String current, String snoozed) {
+        if (offered == null || offered.length() == 0) return false;
+        if (!isNewer(offered, current)) return false;
+        if (snoozed == null || snoozed.length() == 0) return true;
+        return compare(offered, snoozed) > 0;
+    }
+
     /** Whether enough time has passed since the last check. */
     public static boolean due(long lastCheckAt, long now) {
         if (lastCheckAt <= 0) return true;

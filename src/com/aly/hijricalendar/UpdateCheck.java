@@ -68,8 +68,10 @@ public final class UpdateCheck {
                         // a check that never reached the server does not count as a check, so the
                         // next app start tries again instead of waiting a whole day
                         if (document.length() > 0) Settings.setUpdateCheckedAt(app, System.currentTimeMillis());
-                        boolean newer = Update.isNewer(version, current)
-                                && !version.equals(Settings.updateSnoozed(app));
+                        boolean newer = Update.shouldOffer(version, current, Settings.updateSnoozed(app));
+                        // the finding is kept, not just shown: a dialog can not outlive the screen
+                        // it was shown on, and every screen here rebuilds itself at some point
+                        if (newer) Settings.setUpdateOffered(app, version, link);
                         if (newer) Notifications.showUpdate(app, version, link);
                         if (listener != null) {
                             if (newer) listener.onResult(version, link);
@@ -110,9 +112,14 @@ public final class UpdateCheck {
      * The in-app notice, the same two answers wherever it is shown: "update now" opens the release
      * page in the browser, and "later" stops this version from asking again so a person who does
      * not want it now is not asked every day. The next version asks once more.
+     *
+     * Returns the dialog, so the screen that showed it can wait for the answer before doing
+     * anything that would replace it. Either answer clears the remembered offer; a notice that is
+     * taken away without an answer leaves the offer standing, and the screen puts it back.
      */
-    public static void prompt(final android.app.Activity activity, final String version, final String link) {
-        if (activity == null || activity.isFinishing()) return;
+    public static android.app.AlertDialog prompt(final android.app.Activity activity, final String version, final String link) {
+        if (activity == null || activity.isFinishing()) return null;
+        if (android.os.Build.VERSION.SDK_INT >= 17 && activity.isDestroyed()) return null;
         boolean dark = (activity.getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
@@ -124,12 +131,13 @@ public final class UpdateCheck {
         String message = ar
                 ? "فيه نسخة أحدث من التطبيق. التنزيل بيحصل من صفحة الإصدار في المتصفح."
                 : "A newer version of the app is available. The download happens on the release page in your browser.";
-        new android.app.AlertDialog.Builder(activity, theme)
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(activity, theme)
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton(ar ? "حدّث الآن" : "Update now",
                         new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface dialog, int which) {
+                                Settings.clearUpdateOffered(activity);
                                 try {
                                     activity.startActivity(new android.content.Intent(
                                             android.content.Intent.ACTION_VIEW,
@@ -143,9 +151,17 @@ public final class UpdateCheck {
                         new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface dialog, int which) {
                                 Settings.setUpdateSnoozed(activity, version);
+                                Settings.clearUpdateOffered(activity);
                             }
                         })
-                .show();
+                .create();
+        try {
+            dialog.show();
+        } catch (Throwable error) {
+            // no window to attach to: the finding stays remembered, and the next screen offers it
+            return null;
+        }
+        return dialog;
     }
 
     /** The version the package reports, which is what the check compares against. */

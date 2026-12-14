@@ -1030,8 +1030,17 @@ public class SettingsActivity extends Activity {
                             android.widget.Toast.LENGTH_SHORT).show();
                     rebuild();
                 } else {
-                    UpdateCheck.prompt(SettingsActivity.this, version, link);
-                    rebuild();
+                    // The screen is rebuilt only once the notice has been answered. Rebuilding
+                    // beside it replaced this activity and took the dialog with it, which is why
+                    // the notice flashed and vanished before he could tap either answer.
+                    AlertDialog notice = UpdateCheck.prompt(SettingsActivity.this, version, link);
+                    if (notice != null) {
+                        notice.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+                            public void onDismiss(android.content.DialogInterface dialog) {
+                                rebuild();
+                            }
+                        });
+                    }
                 }
             }
         });

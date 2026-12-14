@@ -45,6 +45,8 @@ public final class Settings {
     private static final String KEY_UPDATE_ON = "update_check";
     private static final String KEY_UPDATE_AT = "update_checked_at";
     private static final String KEY_UPDATE_SNOOZED = "update_snoozed";
+    private static final String KEY_UPDATE_OFFERED = "update_offered";
+    private static final String KEY_UPDATE_OFFERED_LINK = "update_offered_link";
 
     private Settings() {}
 
@@ -209,6 +211,37 @@ public final class Settings {
 
     public static void setUpdateSnoozed(Context context, String version) {
         prefs(context).edit().putString(KEY_UPDATE_SNOOZED, version == null ? "" : version).apply();
+    }
+
+    /**
+     * The version the last check found and nobody has answered yet, or "" when there is none.
+     *
+     * A notice on screen is a dialog, and a dialog dies with the activity that showed it. Every
+     * screen here rebuilds itself for its own reasons, so the finding is kept here until one of
+     * the two answers clears it: that way a rebuild cannot swallow the notice and leave him with
+     * an update he never hears about.
+     */
+    public static String updateOffered(Context context) {
+        String version = prefs(context).getString(KEY_UPDATE_OFFERED, "");
+        return version == null ? "" : version;
+    }
+
+    /** The page that version was offered with, or "" when the answer carried no link of its own. */
+    public static String updateOfferedLink(Context context) {
+        String link = prefs(context).getString(KEY_UPDATE_OFFERED_LINK, "");
+        return link == null ? "" : link;
+    }
+
+    public static void setUpdateOffered(Context context, String version, String link) {
+        prefs(context).edit()
+                .putString(KEY_UPDATE_OFFERED, version == null ? "" : version)
+                .putString(KEY_UPDATE_OFFERED_LINK, link == null ? "" : link)
+                .apply();
+    }
+
+    /** Called once he has answered the notice either way, so it is not shown again. */
+    public static void clearUpdateOffered(Context context) {
+        prefs(context).edit().remove(KEY_UPDATE_OFFERED).remove(KEY_UPDATE_OFFERED_LINK).apply();
     }
 
     /**
