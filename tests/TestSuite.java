@@ -73,6 +73,18 @@ public class TestSuite {
         check("an hour later is not due", !Update.due(1000L, 1000L + 3600000L), "");
         check("a day later is due", Update.due(1000L, 1000L + Update.INTERVAL_MS), "");
         check("a clock that went backwards is due", Update.due(2000L, 1000L), "");
+        // A new build checks on its first open, rather than waiting out the day the version
+        // before it already spent.
+        check("the same version an hour later is not due",
+                !Update.dueFor(1000L, "2.16.10", "2.16.10", 1000L + 3600000L), "");
+        check("a newly installed version is due at once",
+                Update.dueFor(1000L, "2.16.9", "2.16.10", 1000L + 60000L), "");
+        check("the same version a day later is due",
+                Update.dueFor(1000L, "2.16.10", "2.16.10", 1000L + Update.INTERVAL_MS), "");
+        check("a check that never recorded its version is due",
+                Update.dueFor(1000L, "", "2.16.10", 1000L + 60000L), "");
+        check("the first check on a fresh install is due",
+                Update.dueFor(0L, "", "2.16.10", 1000L), "");
 
         // The notice is remembered while it is unanswered, so these are the rules that decide
         // whether it comes back after the screen it was on was rebuilt.

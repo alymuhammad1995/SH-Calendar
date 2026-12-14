@@ -92,6 +92,12 @@ if "Settings.updateOffered(" not in main_text or "Update.shouldOffer(" not in ma
 if "Settings.setUpdateOffered(" not in read("UpdateCheck.java"):
     problems.append("a newer version is shown but not remembered, so a rebuild loses it")
 
+# 7. the daily stamp records which version spent the day, so a new build checks on its first open
+update_check = read("UpdateCheck.java")
+if "Update.dueFor(" not in update_check or "setUpdateCheckedVersion(" not in update_check:
+    problems.append("the check does not record the installed version, so an install waits out the "
+                    "previous version's day")
+
 for problem in problems:
     print("form check: " + problem)
 print("form checks: %d problem(s)" % len(problems))

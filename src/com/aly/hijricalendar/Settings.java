@@ -44,6 +44,7 @@ public final class Settings {
     private static final String KEY_FIRST_DAY = "first_day";
     private static final String KEY_UPDATE_ON = "update_check";
     private static final String KEY_UPDATE_AT = "update_checked_at";
+    private static final String KEY_UPDATE_CHECKED_VERSION = "update_checked_version";
     private static final String KEY_UPDATE_SNOOZED = "update_snoozed";
     private static final String KEY_UPDATE_OFFERED = "update_offered";
     private static final String KEY_UPDATE_OFFERED_LINK = "update_offered_link";
@@ -201,6 +202,22 @@ public final class Settings {
 
     public static void setUpdateCheckedAt(Context context, long at) {
         prefs(context).edit().putLong(KEY_UPDATE_AT, at).apply();
+    }
+
+    /**
+     * The version that was installed when the last check finished. A different version means a new
+     * build, and a new build looks for an update on its first open rather than waiting out the day
+     * the version before it had already spent: otherwise an install right after an update stays
+     * silent until tomorrow.
+     */
+    public static String updateCheckedVersion(Context context) {
+        String version = prefs(context).getString(KEY_UPDATE_CHECKED_VERSION, "");
+        return version == null ? "" : version;
+    }
+
+    public static void setUpdateCheckedVersion(Context context, String version) {
+        prefs(context).edit().putString(KEY_UPDATE_CHECKED_VERSION,
+                version == null ? "" : version).apply();
     }
 
     /** The version he said "later" to, so it does not ask again until a newer one appears. */

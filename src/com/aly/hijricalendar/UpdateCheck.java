@@ -42,7 +42,8 @@ public final class UpdateCheck {
             if (listener != null) listener.onResult("", "");
             return;
         }
-        if (!Update.due(Settings.updateCheckedAt(context), System.currentTimeMillis())) {
+        if (!Update.dueFor(Settings.updateCheckedAt(context), Settings.updateCheckedVersion(context),
+                versionName(context), System.currentTimeMillis())) {
             if (listener != null) listener.onResult("", "");
             return;
         }
@@ -67,7 +68,10 @@ public final class UpdateCheck {
                         String link = Update.linkIn(document);
                         // a check that never reached the server does not count as a check, so the
                         // next app start tries again instead of waiting a whole day
-                        if (document.length() > 0) Settings.setUpdateCheckedAt(app, System.currentTimeMillis());
+                        if (document.length() > 0) {
+                            Settings.setUpdateCheckedAt(app, System.currentTimeMillis());
+                            Settings.setUpdateCheckedVersion(app, current);
+                        }
                         boolean newer = Update.shouldOffer(version, current, Settings.updateSnoozed(app));
                         // the finding is kept, not just shown: a dialog can not outlive the screen
                         // it was shown on, and every screen here rebuilds itself at some point

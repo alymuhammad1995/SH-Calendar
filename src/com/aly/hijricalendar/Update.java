@@ -83,6 +83,20 @@ public final class Update {
     }
 
     /**
+     * Whether a check is due, given also which version spent the day that was last recorded.
+     *
+     * A new build checks on its first open: the day the version before it already used is not his
+     * day. Without this, installing right after an update left the app silent until tomorrow, and a
+     * fresh install could not show a notice until the day was out.
+     */
+    public static boolean dueFor(long lastCheckAt, String stampedVersion, String current, long now) {
+        String stamped = stampedVersion == null ? "" : stampedVersion;
+        String installed = current == null ? "" : current;
+        if (!stamped.equals(installed)) return true;
+        return due(lastCheckAt, now);
+    }
+
+    /**
      * The first of these keys whose value is a string in the document, or "" when none is there.
      * Enough of a JSON reader for one small object: a full parser would be a library the app does
      * not carry, for a document the app itself writes.
