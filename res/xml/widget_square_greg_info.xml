@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/widget_occasion_desc"
-    android:initialLayout="@layout/widget_occasion_s0"
+    android:description="@string/widget_square_greg_desc"
+    android:initialLayout="@layout/widget_square_s0"
     android:minHeight="110dp"
     android:minWidth="110dp"
-    android:previewImage="@drawable/widget_preview_occasion"
+    android:previewImage="@drawable/widget_preview_square_greg"
     android:resizeMode="none"
     android:targetCellHeight="2"
     android:targetCellWidth="2"

@@ -156,6 +156,13 @@ public final class ShareCard {
         return colour == WHITE ? 0xFF635C59 : 0xE0FFFFFF;
     }
 
+    /**
+     * What a cut headline ends with. Three full stops rather than the single ellipsis character,
+     * because the Arabic faces the app falls back to do not all carry U+2026, and a missing glyph
+     * in the middle of a greeting is worse than a slightly wider mark.
+     */
+    private static final String ELLIPSIS = "...";
+
     /** The crescent mask's own proportions, so the watermark is never squashed. */
     private static final float CRESCENT_RATIO = 416f / 384f;
 
@@ -369,27 +376,54 @@ public final class ShareCard {
         float pad = 84;
         float maxWidth = out.width - pad * 2 - 150;
         float[] ladder = {84, 76, 68, 60, 52};
-        float nameSize = sizeFor(p, c.name, ladder, maxWidth, 2);
-        List<String> lines = fitLines(p, c.name, ladder, maxWidth, 2);
 
-        float edge = arabic ? out.width - pad : pad;
-        int align = arabic ? RIGHT : LEFT;
         float weekdaySize = 28;
         float dateSize = 46;
         float secondSize = 38;
-        float nameLine = nameSize * (arabic ? 1.34f : 1.18f);
-
-        float gapWeekday = 26;
-        float gapRule = nameSize * 0.42f + 24;
-        float gapDate = 34;
         float ruleThickness = 3;
+        float gapWeekday = 26;
+        float gapDate = 34;
+
+        float appSize = 26;
+        float markWidth = 30;
+        // the gap is measured to the crescent's own box, and Arabic ink runs a little past the
+        // advance the measure reports, so a gap that looks right on paper reads as a collision
+        float markGap = 24;
+        float appBaseline = pad + p.capHeight(appSize, false);
+
+        // The stack owns the band under the masthead and never reaches into it. A two-line
+        // greeting at the largest size is taller than this card, so the size is chosen by whether
+        // the whole stack fits the band, not by the width alone: otherwise the weekday climbs into
+        // the app's name and the crescent.
+        float bandTop = appBaseline + 30;
+        float bandBottom = out.height - 34;
+
+        float nameSize = ladder[ladder.length - 1];
+        List<String> lines = null;
+        for (float candidate : ladder) {
+            List<String> wrapped = wrap(p, c.name, candidate, maxWidth, 2);
+            if (wrapped == null) continue;
+            if (stackHeight(p, c, arabic, candidate, wrapped.size(), weekdaySize, dateSize, secondSize,
+                    gapWeekday, gapDate, ruleThickness) <= bandBottom - bandTop) {
+                nameSize = candidate;
+                lines = wrapped;
+                break;
+            }
+        }
+        if (lines == null) {
+            nameSize = ladder[ladder.length - 1];
+            lines = fitLines(p, c.name, ladder, maxWidth, 2);
+        }
+
+        float edge = arabic ? out.width - pad : pad;
+        int align = arabic ? RIGHT : LEFT;
+        float nameLine = nameSize * (arabic ? 1.34f : 1.18f);
+        float gapRule = nameSize * 0.42f + 24;
         float dateLine = dateSize * (arabic ? 1.42f : 1.22f);
 
-        float stack = (c.weekday.length() > 0 ? p.capHeight(weekdaySize, false) + gapWeekday : 0)
-                + nameLine * lines.size()
-                + gapRule + ruleThickness + gapDate
-                + dateLine + p.capHeight(secondSize, false);
-        float top = out.height * 0.5f - stack / 2f;
+        float stack = stackHeight(p, c, arabic, nameSize, lines.size(), weekdaySize, dateSize,
+                secondSize, gapWeekday, gapDate, ruleThickness);
+        float top = bandTop + (bandBottom - bandTop - stack) / 2f;
         float baseline = top;
 
         if (c.weekday.length() > 0) {
@@ -422,10 +456,6 @@ public final class ShareCard {
 
         // the masthead: the app's name and its crescent, at the top on the content's own edge,
         // above the stack, where nothing can reach it however long the name is
-        float appSize = 26;
-        float markWidth = 30;
-        float markGap = 10;
-        float appBaseline = pad + p.capHeight(appSize, false);
         out.lines.add(new Line(c.appName, appSize, false, muted(colour), appBaseline,
                 arabic ? edge - markWidth - markGap : edge + markWidth + markGap,
                 arabic ? RIGHT : LEFT));
@@ -441,12 +471,23 @@ public final class ShareCard {
             float crescentHeight = crescentWidth * CRESCENT_RATIO;
             out.crescentWidth = crescentWidth;
             out.crescentX = arabic ? out.width * 0.12f : out.width * 0.88f;
-            // the moon rises out of the bottom corner of the empty column, running off the card's
-            // own edge: the masthead is at the top and the type is in the other column, so it has
-            // the whole corner to itself
             out.crescentY = out.height - crescentHeight * 0.30f;
             out.crescentColour = watermark(colour);
         }
+    }
+
+    /** How tall the whole stack of words is at one headline size. */
+    private static float stackHeight(Painter p, Content c, boolean arabic, float nameSize,
+                                     int lineCount, float weekdaySize, float dateSize,
+                                     float secondSize, float gapWeekday, float gapDate,
+                                     float ruleThickness) {
+        float nameLine = nameSize * (arabic ? 1.34f : 1.18f);
+        float gapRule = nameSize * 0.42f + 24;
+        float dateLine = dateSize * (arabic ? 1.42f : 1.22f);
+        return (c.weekday.length() > 0 ? p.capHeight(weekdaySize, false) + gapWeekday : 0)
+                + nameLine * lineCount
+                + gapRule + ruleThickness + gapDate
+                + dateLine + p.capHeight(secondSize, false);
     }
 
     /** The name wrapped at the largest size that fits, or at the smallest when nothing fits. */
@@ -455,8 +496,42 @@ public final class ShareCard {
             List<String> wrapped = wrap(p, name, candidate, maxWidth, maxLines);
             if (wrapped != null) return wrapped;
         }
-        List<String> smallest = wrap(p, name, ladder[ladder.length - 1], maxWidth, maxLines);
-        return smallest == null ? new ArrayList<String>() : smallest;
+        // nothing on the ladder holds it, which happens with one long unbroken word: the words are
+        // cut at the smallest size and closed with an ellipsis, so the card can never be made to
+        // overflow by what is typed into it
+        return truncate(p, name, ladder[ladder.length - 1], maxWidth, maxLines);
+    }
+
+    /**
+     * The longest opening of the text that still fits, closed with an ellipsis. Binary search over
+     * the cut point, always at a word boundary where there is one, so a word is not sliced in half
+     * to make room for the ellipsis.
+     */
+    private static List<String> truncate(Painter p, String name, float size, float maxWidth, int maxLines) {
+        int low = 0;
+        int high = name.length();
+        String best = "";
+        while (low <= high) {
+            int mid = (low + high) / 2;
+            String head = headOf(name, mid);
+            if (wrap(p, head + ELLIPSIS, size, maxWidth, maxLines) != null) {
+                best = head;
+                low = mid + 1;
+            } else {
+                high = mid - 1;
+            }
+        }
+        List<String> wrapped = wrap(p, best + ELLIPSIS, size, maxWidth, maxLines);
+        return wrapped == null ? new ArrayList<String>() : wrapped;
+    }
+
+    /** The first n characters of the text, backed off to a word boundary when that leaves a word. */
+    private static String headOf(String text, int n) {
+        if (n >= text.length()) return text;
+        if (n <= 0) return "";
+        String head = text.substring(0, n);
+        int space = head.lastIndexOf(' ');
+        return (space > n * 0.6f ? head.substring(0, space) : head).trim();
     }
 
     /** The size {@link #fitLines} settled on, so the lines and the size cannot disagree. */
@@ -490,11 +565,10 @@ public final class ShareCard {
                 line.setLength(0);
             }
             if (p.measure(word, size, true) > maxWidth) {
-                // a single word wider than the card: cut it rather than overflow
-                out.add(word);
-                if (out.size() > maxLines) return null;
-                line.setLength(0);
-                continue;
+                // a single word wider than the card cannot be broken at a space, so this size is
+                // no good: the caller steps down the ladder, and the last step cuts the word and
+                // closes it with an ellipsis rather than running off the card
+                return null;
             }
             line.append(word);
         }

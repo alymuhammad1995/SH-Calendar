@@ -5,7 +5,6 @@ fails = []
 
 families = {
     'widget_square': ['w_root', 'w_week', 'w_day', 'w_month'],
-    'widget_occasion': ['w_root', 'w_week', 'w_date', 'w_occasion'],
     'widget_strip': ['w_root', 'w_line'],
     'widget_month': ['w_root', 'w_title'] + ['wd%d' % i for i in range(7)] + ['row%d' % i for i in range(6)] + ['c%d' % i for i in range(42)],
 }

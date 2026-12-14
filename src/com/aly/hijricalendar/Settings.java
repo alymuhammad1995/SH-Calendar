@@ -41,6 +41,9 @@ public final class Settings {
     private static final String KEY_CLOUD_FILE = "cloud_file";
     private static final String KEY_RESTORE_DISMISSED_AT = "restore_dismissed_at";
     private static final String KEY_CALENDAR_WRITE = "calendar_write";
+    private static final String KEY_UPDATE_ON = "update_check";
+    private static final String KEY_UPDATE_AT = "update_checked_at";
+    private static final String KEY_UPDATE_SNOOZED = "update_snoozed";
 
     private Settings() {}
 
@@ -177,6 +180,34 @@ public final class Settings {
         prefs(context).edit().putString(KEY_NUMERALS, style == 1 ? "western" : "indic").apply();
         Numerals.setArabicIndic(arabicIndic(context));
         bump(context);
+    }
+
+    /** Whether the app checks for a newer version. On by default: it is one request a day. */
+    public static boolean updateCheck(Context context) {
+        return prefs(context).getBoolean(KEY_UPDATE_ON, true);
+    }
+
+    public static void setUpdateCheck(Context context, boolean on) {
+        prefs(context).edit().putBoolean(KEY_UPDATE_ON, on).apply();
+    }
+
+    /** When the last check finished, in wall-clock milliseconds, or 0 for never. */
+    public static long updateCheckedAt(Context context) {
+        return prefs(context).getLong(KEY_UPDATE_AT, 0L);
+    }
+
+    public static void setUpdateCheckedAt(Context context, long at) {
+        prefs(context).edit().putLong(KEY_UPDATE_AT, at).apply();
+    }
+
+    /** The version he said "later" to, so it does not ask again until a newer one appears. */
+    public static String updateSnoozed(Context context) {
+        String version = prefs(context).getString(KEY_UPDATE_SNOOZED, "");
+        return version == null ? "" : version;
+    }
+
+    public static void setUpdateSnoozed(Context context, String version) {
+        prefs(context).edit().putString(KEY_UPDATE_SNOOZED, version == null ? "" : version).apply();
     }
 
     /** Whether digits are drawn Arabic-Indic right now: Arabic language with the Arabic choice. */

@@ -3,10 +3,12 @@
     <string name="app_name">التقويم الهجري</string>
     <string name="widget_square_label">التقويم الهجري</string>
     <string name="widget_strip_label">التقويم الهجري شريط</string>
-    <string name="widget_occasion_label">التقويم الهجري مع المناسبة</string>
     <string name="widget_square_desc">تاريخ النهارده بالهجري</string>
     <string name="widget_strip_desc">تاريخ النهارده بالهجري في سطر واحد</string>
-    <string name="widget_occasion_desc">تاريخ النهارده والمناسبة الجاية</string>
+    <string name="widget_square_greg_label">التقويم الميلادي</string>
+    <string name="widget_square_greg_desc">تاريخ النهارده بالميلادي</string>
+    <string name="widget_strip_greg_label">التقويم الميلادي شريط</string>
+    <string name="widget_strip_greg_desc">تاريخ النهارده بالميلادي في سطر واحد</string>
     <string name="widget_month_label">التقويم الهجري - الشهر</string>
     <string name="widget_month_desc">الشهر الهجري كله في مصفوفة أرقام</string>
     <string name="widget_month_greg_label">التقويم الميلادي - الشهر</string>

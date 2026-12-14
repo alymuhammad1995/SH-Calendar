@@ -16,6 +16,8 @@ public final class Notifications {
 
     public static final String CHANNEL = "reminders";
     public static final String BACKUP_CHANNEL = "backup";
+    public static final String UPDATE_CHANNEL = "updates";
+    private static final int UPDATE_ID = 4601;
     private static final int BACKUP_ID = 4501;
     private static final int ID_BASE = 4000;
 
@@ -80,6 +82,52 @@ public final class Notifications {
             if (manager != null) manager.notify(BACKUP_ID, builder.build());
         } catch (Throwable error) {
             Diag.record(context, "saying the backup stopped", error);
+        }
+    }
+
+    public static void ensureUpdateChannel(Context context) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        if (manager.getNotificationChannel(UPDATE_CHANNEL) != null) return;
+        boolean ar = Settings.isArabic(context);
+        NotificationChannel channel = new NotificationChannel(UPDATE_CHANNEL,
+                ar ? "تحديثات التطبيق" : "App updates", NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setDescription(ar ? "إشعار لما يبقى فيه إصدار جديد"
+                : "A notice when a newer version is available");
+        manager.createNotificationChannel(channel);
+    }
+
+    /**
+     * One notification for a newer version, replaced rather than stacked, and tapping it opens the
+     * release page in the browser. The app never downloads and installs anything by itself.
+     */
+    public static void showUpdate(Context context, String version, String link) {
+        try {
+            ensureUpdateChannel(context);
+            if (!allowed(context)) return;
+            boolean ar = Settings.isArabic(context);
+            String title = ar ? "إصدار جديد " + Numerals.apply(version) : "Version " + version + " is out";
+            String body = ar ? "اضغط عشان تنزّل النسخة الجديدة." : "Tap to get the new version.";
+            Intent open = link != null && link.length() > 0
+                    ? new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))
+                    : new Intent(context, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent tap = PendingIntent.getActivity(context, UPDATE_ID, open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(context, UPDATE_CHANNEL)
+                    : new Notification.Builder(context);
+            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setOnlyAlertOnce(true)
+                    .setAutoCancel(true)
+                    .setContentIntent(tap);
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null) manager.notify(UPDATE_ID, builder.build());
+        } catch (Throwable error) {
+            Diag.record(context, "saying there is a new version", error);
         }
     }
 

@@ -74,6 +74,9 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /** The screen's width in dp, which is the only thing that decides the wide layout. */
+    private int widthDp;
+
     private void build() {
         palette();
         ar = Settings.isArabic(this);
@@ -82,20 +85,44 @@ public class SettingsActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(BG);
         page.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        page.setPadding(dp(16), dp(20), dp(16), dp(28));
+        widthDp = getResources().getConfiguration().screenWidthDp;
+        page.setPadding(dp(Layouts.settingsGutterDp(widthDp)), dp(20),
+                dp(Layouts.settingsGutterDp(widthDp)), dp(28));
 
         page.addView(header());
-        page.addView(appearanceSection());
-        if (ar) page.addView(numbersSection());
-        page.addView(languageSection());
-        page.addView(sightingSection());
-        page.addView(calendarSection());
-        page.addView(remindersSection());
-        page.addView(locationSection());
-        page.addView(cloudSection());
-        page.addView(backupSection());
-        page.addView(dataSection());
-        page.addView(aboutSection());
+        java.util.List<View> cards = new java.util.ArrayList<View>();
+        cards.add(appearanceSection());
+        if (ar) cards.add(numbersSection());
+        cards.add(languageSection());
+        cards.add(sightingSection());
+        cards.add(calendarSection());
+        cards.add(remindersSection());
+        cards.add(locationSection());
+        cards.add(cloudSection());
+        cards.add(backupSection());
+        cards.add(dataSection());
+        cards.add(updatesSection());
+        cards.add(aboutSection());
+
+        // A phone gets the one column it has always had. A wide screen gets two, in the same order,
+        // so the list does not become a single line of cards a metre long.
+        if (Layouts.columns(widthDp) == 2) {
+            LinearLayout pair = new LinearLayout(this);
+            pair.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout right = new LinearLayout(this);
+            right.setOrientation(LinearLayout.VERTICAL);
+            for (int i = 0; i < cards.size(); i++) {
+                (i % 2 == 0 ? left : right).addView(cards.get(i));
+            }
+            pair.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            pair.addView(new View(this), new LinearLayout.LayoutParams(dp(12), 1));
+            pair.addView(right, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            page.addView(pair);
+        } else {
+            for (View card : cards) page.addView(card);
+        }
 
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(BG);
@@ -917,6 +944,58 @@ public class SettingsActivity extends Activity {
         return box;
     }
 
+    /**
+     * The update section: what is installed, when it last looked, a switch, and a check on demand.
+     * The switch is the whole of the user's control over the one request the app makes.
+     */
+    private View updatesSection() {
+        LinearLayout box = section(t("التحديثات", "Updates"));
+        String version = UpdateCheck.versionName(this);
+        box.addView(note(t("الإصدار الحالي ", "Installed version ") + Numerals.apply(version)));
+
+        long at = Settings.updateCheckedAt(this);
+        box.addView(note(at <= 0
+                ? t("لسه ما اتعملهاش تحقق.", "Not checked yet.")
+                : t("آخر تحقق ", "Last checked ") + android.text.format.DateUtils
+                        .getRelativeTimeSpanString(at, System.currentTimeMillis(),
+                                android.text.format.DateUtils.MINUTE_IN_MILLIS)));
+
+        TextView check = chip(t("تحقق الآن", "Check now"), false);
+        check.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { checkUpdatesNow(); }
+        });
+        box.addView(row(R.drawable.ic_set_info, t("تحقق من وجود تحديث", "Look for an update"), check));
+
+        box.addView(row(R.drawable.ic_set_info, t("إشعار عند وجود تحديث", "Tell me about updates"),
+                toggle(Settings.updateCheck(this), new View.OnClickListener() {
+                    public void onClick(View v) {
+                        Settings.setUpdateCheck(SettingsActivity.this, !Settings.updateCheck(SettingsActivity.this));
+                        rebuild();
+                    }
+                })));
+        box.addView(note(t("بيتحقق مرة واحدة في اليوم، والتنزيل من صفحة الإصدار في المتصفح.",
+                "Checks once a day, and the download happens on the release page in your browser.")));
+        return box;
+    }
+
+    /** Checks on demand and says what it found, without leaving the screen. */
+    private void checkUpdatesNow() {
+        UpdateCheck.checkNow(this, new UpdateCheck.Listener() {
+            public void onResult(String version, String link) {
+                if (isFinishing() || isDestroyed()) return;
+                if (version.length() == 0) {
+                    android.widget.Toast.makeText(SettingsActivity.this,
+                            t("إنت على آخر إصدار", "You are on the latest version"),
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    rebuild();
+                } else {
+                    UpdateCheck.prompt(SettingsActivity.this, version, link);
+                    rebuild();
+                }
+            }
+        });
+    }
+
     private View aboutSection() {
         LinearLayout box = section(t("عن التطبيق", "About"));
         TextView open = chip(t("افتح", "Open"), false);
@@ -1035,7 +1114,7 @@ public class SettingsActivity extends Activity {
     private TextView text(String value, int sizeSp, int color, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, Layouts.scaled(sizeSp, widthDp));
         view.setTextColor(color);
         int weight = Settings.weight(this);
         int style = Settings.style(this);

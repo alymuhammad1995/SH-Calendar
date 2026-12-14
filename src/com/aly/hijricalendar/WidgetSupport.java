@@ -56,10 +56,7 @@ public final class WidgetSupport {
         if (provider == WidgetMonth.class || provider == WidgetMonthGreg.class) {
             return s == 1 ? R.layout.widget_month_s1 : s == 2 ? R.layout.widget_month_s2 : R.layout.widget_month_s0;
         }
-        if (provider == WidgetOccasion.class) {
-            return s == 1 ? R.layout.widget_occasion_s1 : s == 2 ? R.layout.widget_occasion_s2 : R.layout.widget_occasion_s0;
-        }
-        if (provider == WidgetStrip.class) {
+        if (provider == WidgetStrip.class || provider == WidgetStripGreg.class) {
             return s == 1 ? R.layout.widget_strip_s1 : s == 2 ? R.layout.widget_strip_s2 : R.layout.widget_strip_s0;
         }
         return s == 1 ? R.layout.widget_square_s1 : s == 2 ? R.layout.widget_square_s2 : R.layout.widget_square_s0;
@@ -71,8 +68,8 @@ public final class WidgetSupport {
             IconSwitcher.sync(context);
         } catch (Throwable ignored) { }
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        Class<?>[] providers = {WidgetSquare.class, WidgetOccasion.class, WidgetMonth.class,
-                WidgetMonthGreg.class, WidgetStrip.class};
+        Class<?>[] providers = {WidgetSquare.class, WidgetSquareGreg.class, WidgetStrip.class,
+                WidgetStripGreg.class, WidgetMonth.class, WidgetMonthGreg.class};
         for (Class<?> provider : providers) {
             try {
                 int[] ids = manager.getAppWidgetIds(new ComponentName(context, provider));
@@ -118,6 +115,7 @@ public final class WidgetSupport {
 
         String weekday = HijriCal.weekdayName(today, ar);
         String yearSuffix = ar ? " هـ" : " AH";
+        int[] greg = HijriCal.dayNumberToGreg(today);
 
         if (provider == WidgetMonth.class || provider == WidgetMonthGreg.class) {
             RemoteViews month = new RemoteViews(context.getPackageName(), layout);
@@ -182,37 +180,27 @@ public final class WidgetSupport {
         boolean dark = WidgetTheme.isDark(context);
         int background = dark ? R.drawable.widget_bg_dark : R.drawable.widget_bg;
 
-        if (provider == WidgetStrip.class) {
+        if (provider == WidgetStrip.class || provider == WidgetStripGreg.class) {
             RemoteViews strip = new RemoteViews(context.getPackageName(), layout);
             strip.setInt(R.id.w_root, "setBackgroundResource", background);
-            strip.setTextViewText(R.id.w_line, weekday + Phrases.mid(ar) + HijriCal.formatHijri(h, ar));
+            strip.setTextViewText(R.id.w_line, weekday + Phrases.mid(ar)
+                    + (provider == WidgetStripGreg.class
+                            ? HijriCal.formatGreg(greg, ar) : HijriCal.formatHijri(h, ar)));
             strip.setTextColor(R.id.w_line, dark ? W_INK_D : W_INK_L);
             strip.setOnClickPendingIntent(R.id.w_root, tap);
             return strip;
-        }
-
-        if (provider == WidgetOccasion.class) {
-            RemoteViews occasion = new RemoteViews(context.getPackageName(), layout);
-            occasion.setInt(R.id.w_root, "setBackgroundResource", background);
-            occasion.setTextViewText(R.id.w_week, weekday);
-            occasion.setTextColor(R.id.w_week, dark ? W_INK3_D : W_INK3_L);
-            occasion.setTextViewText(R.id.w_date, HijriCal.formatHijri(h, ar));
-            occasion.setTextColor(R.id.w_date, dark ? W_INK_D : W_INK_L);
-            occasion.setTextViewText(R.id.w_occasion, Numerals.apply(Occasions.nextLine(today, adjust, ar, Settings.country(context))));
-            occasion.setTextColor(R.id.w_occasion, dark ? W_TEAL_D : W_TEAL_L);
-            occasion.setInt(R.id.w_occasion, "setBackgroundResource",
-                    dark ? R.drawable.widget_pill_dark : R.drawable.widget_pill);
-            occasion.setOnClickPendingIntent(R.id.w_root, tap);
-            return occasion;
         }
 
         RemoteViews square = new RemoteViews(context.getPackageName(), layout);
         square.setInt(R.id.w_root, "setBackgroundResource", background);
         square.setTextViewText(R.id.w_week, weekday);
         square.setTextColor(R.id.w_week, dark ? W_INK3_D : W_INK3_L);
-        square.setTextViewText(R.id.w_day, Numerals.apply(String.valueOf(h[2])));
+        boolean gregorian = provider == WidgetSquareGreg.class;
+        square.setTextViewText(R.id.w_day, Numerals.apply(String.valueOf(gregorian ? greg[2] : h[2])));
         square.setTextColor(R.id.w_day, dark ? W_INK_D : W_INK_L);
-        square.setTextViewText(R.id.w_month, Numerals.apply(HijriCal.hijriMonthName(h[1], ar) + " " + h[0] + yearSuffix));
+        square.setTextViewText(R.id.w_month, Numerals.apply(gregorian
+                ? HijriCal.gregMonthName(greg[1], ar) + " " + greg[0]
+                : HijriCal.hijriMonthName(h[1], ar) + " " + h[0] + yearSuffix));
         square.setTextColor(R.id.w_month, dark ? W_INK2_D : W_INK2_L);
         square.setOnClickPendingIntent(R.id.w_root, tap);
         return square;

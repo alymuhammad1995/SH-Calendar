@@ -20,6 +20,8 @@ import com.aly.hijricalendar.DateFields;
 import com.aly.hijricalendar.DisplayDate;
 import com.aly.hijricalendar.Reminders;
 import com.aly.hijricalendar.Greetings;
+import com.aly.hijricalendar.Update;
+import com.aly.hijricalendar.Layouts;
 import com.aly.hijricalendar.OccasionKind;
 
 import java.util.List;
@@ -48,6 +50,53 @@ public class TestSuite {
      * A card greets its occasion: the headline comes from the occasion, never from the stored
      * name, and every occasion the calendar can produce has its own line rather than a shared one.
      */
+    /** The update check's decisions: what counts as newer, and when to look. */
+    static void updateTests() {
+        check("an older version is older", Update.compare("2.16.5", "2.16.6") < 0, "");
+        check("a newer version is newer", Update.compare("2.17", "2.16.9") > 0, "");
+        check("the same version is the same", Update.compare("2.16.6", "2.16.6") == 0, "");
+        check("a build number is not part of the version", Update.compare("2.16.6 (35)", "2.16.6") == 0, "");
+        check("a v prefix reads the same", Update.compare("v2.16.6", "2.16.6") == 0, "");
+        check("ten beats nine", Update.compare("2.16.10", "2.16.9") > 0, "");
+        check("nothing offered is not newer", !Update.isNewer("", "2.16.6"), "");
+        check("a release tag is read", Update.versionIn("{\"tag_name\":\"2.16.7\"}").equals("2.16.7"), "");
+        check("a version file is read", Update.versionIn("{\"version\": \"2.16.7\"}").equals("2.16.7"), "");
+        check("the release page is read", Update.linkIn(
+                "{\"url\":\"https://api.github.com/x\",\"html_url\":\"https://github.com/x/y\"}")
+                .equals("https://github.com/x/y"), "");
+        check("a version file link is read", Update.linkIn("{\"url\":\"https://x/y\"}").equals("https://x/y"), "");
+        check("a missing field is empty", Update.versionIn("{}").length() == 0, "");
+        check("junk does not throw", Update.versionIn("not json at all").length() == 0, "");
+        check("the first check is due", Update.due(0, 1000L), "");
+        check("an hour later is not due", !Update.due(1000L, 1000L + 3600000L), "");
+        check("a day later is due", Update.due(1000L, 1000L + Update.INTERVAL_MS), "");
+        check("a clock that went backwards is due", Update.due(2000L, 1000L), "");
+    }
+
+    /**
+     * The phone layout is the layout 2.16.5 shipped: every wide-screen number is behind a gate, and
+     * below the gate the class returns the exact constant the app used before, not a computed one.
+     */
+    static void layoutTests() {
+        check("a phone is not wide", !Layouts.wide(411), "");
+        check("just under the line is not wide", !Layouts.wide(599), "");
+        check("the line itself is wide", Layouts.wide(600), "");
+        check("phone gutter is unchanged", Layouts.gutterDp(411) == 18, "");
+        check("phone settings gutter is unchanged", Layouts.settingsGutterDp(411) == 16, "");
+        check("a phone has no content cap", Layouts.contentMaxDp(411) == 0, "");
+        check("phone type is not scaled", Layouts.typeScale(411) == 1f, "");
+        check("phone type sizes are unchanged", Layouts.scaled(14, 411) == 14 && Layouts.scaled(11, 411) == 11, "");
+        check("phone month cells are unchanged", Layouts.monthCellHeightDp(411) == 56, "");
+        check("phone weekday header is unchanged", Layouts.weekdayHeaderHeightDp(411) == 18, "");
+        check("a phone has one column", Layouts.columns(411) == 1, "");
+        check("a phone preview fills the sheet", Layouts.sharePreviewMaxDp(411) == 0, "");
+        check("a tablet is wide", Layouts.wide(800), "");
+        check("a tablet caps the column", Layouts.contentMaxDp(800) == 720, "");
+        check("a tablet scales type up", Layouts.scaled(14, 800) == 16, "");
+        check("a tablet has two columns", Layouts.columns(800) == 2, "");
+        check("a tablet's month cells grow", Layouts.monthCellHeightDp(800) == 76, "");
+    }
+
     static void greetingTests() {
         // his own occasions, by the type he set in the form
         check("birthday greets", Greetings.own(OccasionKind.BIRTHDAY, true).equals("عيد ميلاد سعيد"), "");
@@ -788,6 +837,8 @@ public class TestSuite {
 
     public static void main(String[] args) {
         greetingTests();
+        updateTests();
+        layoutTests();
         personalTests();
         writePathTests();
         numeralTests();

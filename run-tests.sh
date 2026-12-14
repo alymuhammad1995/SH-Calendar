@@ -11,7 +11,7 @@ if [ -n "$JAVA_HOME" ]; then PATH="$JAVA_HOME/bin:$PATH"; fi
 OUT=$(mktemp -d)
 PURE="AccountChoice CalendarChoices CloudCodec CloudConfig CloudMerge CountryOccasions CountryTable \
 EventDraft HijriCal Numerals OccasionKind OccasionMarker Occasions OwnedLog PersonalEntries Phrases RecreateGate \
-Reminders SearchIndex SyncPlan SyncTruth Undo DateFields DisplayDate Greetings"
+Reminders SearchIndex SyncPlan SyncTruth Undo DateFields DisplayDate Greetings Update Layouts"
 FILES=""
 for c in $PURE; do FILES="$FILES src/com/aly/hijricalendar/$c.java"; done
 javac -encoding UTF-8 -d "$OUT" $FILES tests/TestSuite.java

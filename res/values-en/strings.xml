@@ -3,12 +3,14 @@
     <string name="app_name">Hijri Calendar</string>
     <string name="widget_square_label">Hijri Calendar - Date</string>
     <string name="widget_strip_label">Hijri Calendar - Strip</string>
-    <string name="widget_occasion_label">Hijri Calendar - Occasion</string>
+    <string name="widget_square_greg_label">Gregorian Calendar - Date</string>
+    <string name="widget_strip_greg_label">Gregorian Calendar - Strip</string>
+    <string name="widget_square_greg_desc">Today\'s Gregorian date</string>
+    <string name="widget_strip_greg_desc">Today\'s Gregorian date on one line</string>
     <string name="widget_month_label">Hijri Calendar - Month</string>
     <string name="widget_month_greg_label">Gregorian Calendar - Month</string>
     <string name="widget_square_desc">Today\'s Hijri date</string>
     <string name="widget_strip_desc">Today\'s Hijri date on one line</string>
-    <string name="widget_occasion_desc">Today\'s Hijri date and the next occasion</string>
     <string name="widget_month_desc">The whole Hijri month as a grid of numbers</string>
     <string name="widget_month_greg_desc">The whole Gregorian month as a grid of numbers</string>
 </resources>

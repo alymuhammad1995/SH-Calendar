@@ -95,6 +95,15 @@ public class MainActivity extends Activity {
     private Set<Integer> daysWithEvents = new HashSet<Integer>();
     private Set<Integer> personalDays = new HashSet<Integer>();
     private boolean occasionSyncRan;
+    private boolean updateChecked;
+    /** The screen's width in dp, which is the only thing that decides the wide layout. */
+    private int widthDp;
+    /**
+     * How many characters a typed greeting may carry. Forty is the largest round number that holds
+     * both card shapes in both languages, measured on the card's own type: Arabic still sits at the
+     * largest size on the square card, and English, the tighter of the two, has room to spare.
+     */
+    private static final int GREETING_LIMIT = 40;
     private LinearLayout searchResultsBox;
     private int viewMode;
     private RecreateGate gate;
@@ -192,11 +201,13 @@ public class MainActivity extends Activity {
         viewMonth = h[1];
         selectedReal = todayReal;
 
+        widthDp = getResources().getConfiguration().screenWidthDp;
+
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(BG);
         page.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-        page.setPadding(dp(18), dp(26), dp(18), dp(28));
+        page.setPadding(dp(Layouts.gutterDp(widthDp)), dp(26), dp(Layouts.gutterDp(widthDp)), dp(28));
 
         page.addView(titleBlock());
         page.addView(todayCard());
@@ -216,8 +227,22 @@ public class MainActivity extends Activity {
         homeScroll = scroll;
         scroll.setBackgroundColor(BG);
         scroll.setFillViewport(true);
-        scroll.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        // On a phone the page is the scroll's only child, exactly as it has always been. On a wide
+        // screen it is capped and centred, because a column of cards stretched across a tablet is
+        // the thing that reads as a phone app blown up.
+        int cap = Layouts.contentMaxDp(widthDp);
+        if (cap > 0) {
+            android.widget.FrameLayout holder = new android.widget.FrameLayout(this);
+            holder.setBackgroundColor(BG);
+            android.widget.FrameLayout.LayoutParams capped = new android.widget.FrameLayout.LayoutParams(
+                    dp(cap), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);
+            holder.addView(page, capped);
+            scroll.addView(holder, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            scroll.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         setContentView(scroll);
         afterLayout(scroll, new Runnable() {
             public void run() {
@@ -447,7 +472,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 7; i++) {
             TextView d = text(HijriCal.weekdayShort(i, ar), 11, INK3, false);
             d.setGravity(Gravity.CENTER);
-            weekRow.addView(d, weightParams(1, dp(18)));
+            weekRow.addView(d, weightParams(1, dp(Layouts.weekdayHeaderHeightDp(widthDp))));
         }
 
         LinearLayout modeRow = new LinearLayout(this);
@@ -806,9 +831,10 @@ public class MainActivity extends Activity {
             for (int col = 0; col < 7; col++) {
                 int realDay = monthStartReal + index - offset;
                 if (index < offset || index - offset >= length) {
-                    line.addView(new View(this), weightParams(1, dp(56)));
+                    line.addView(new View(this), weightParams(1, dp(Layouts.monthCellHeightDp(widthDp))));
                 } else {
-                    line.addView(cell(realDay, index - offset + 1), weightParams(1, dp(56)));
+                    line.addView(cell(realDay, index - offset + 1),
+                            weightParams(1, dp(Layouts.monthCellHeightDp(widthDp))));
                 }
                 index++;
             }
@@ -1454,16 +1480,21 @@ public class MainActivity extends Activity {
      * The card's words. A card greets the occasion: the headline is the greeting its kind asks
      * for, and neither the stored name nor anything he typed himself is ever printed on it.
      */
-    private ShareCard.Content cardContent(PersonalEntries.Entry entry, Occasions.Event event,
-                                          int realDay, boolean hijriLeads, int mode) {
-        if (entry != null) {
-            return ShareCard.content(entry, todayReal, adjust, ar, hijriLeads, mode);
-        }
-        if (event != null) {
-            return ShareCard.content(event, countryLabel(), realDay, adjust, ar, hijriLeads, mode);
-        }
-        // no occasion reached the sheet, so the card still gets a greeting rather than nothing
-        return ShareCard.content(Greetings.own(null, ar), realDay, adjust, ar, hijriLeads, mode);
+    /**
+     * The card as the sheet shows it: the words in the greeting field, and the date choices. An
+     * empty field falls back to the occasion's own greeting, so a card is never shared blank.
+     */
+    private ShareCard.Content typedContent(String typed, String fallback, int cardDay,
+                                           boolean hijriLeads, int mode) {
+        String words = typed == null ? "" : typed.trim();
+        if (words.length() == 0) words = fallback;
+        return ShareCard.content(words, cardDay, adjust, ar, hijriLeads, mode);
+    }
+
+    /** The greeting the field starts with, which is the one the occasion asks for. */
+    private String startGreeting(PersonalEntries.Entry entry, Occasions.Event event) {
+        if (entry != null) return Greetings.own(OccasionKind.resolve(entry.kind, entry.name), ar);
+        return Greetings.builtIn(event, countryLabel(), ar);
     }
 
     /** The country's own name, which is what a national card greets. */
@@ -1487,11 +1518,43 @@ public class MainActivity extends Activity {
 
         final ShareCardView preview = new ShareCardView(this);
 
+        // The day the card is about: his occasion's next occurrence, or the calendar's own day.
+        int occurrence = entry != null ? PersonalEntries.nextOccurrence(entry, todayReal, adjust) : realDay;
+        final int cardDay = occurrence > 0 ? occurrence : todayReal;
+        final String startText = startGreeting(entry, event);
+
+        // The greeting is his to write. It starts as the occasion's greeting, and the card carries
+        // whatever he types, capped at forty characters so the headline always fits the card.
+        final android.widget.EditText greeting = new android.widget.EditText(this);
+        greeting.setSingleLine(true);
+        greeting.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        greeting.setTextColor(INK);
+        greeting.setBackground(round(FIELD, 10, 0, 0));
+        greeting.setPadding(dp(12), dp(8), dp(12), dp(8));
+        greeting.setFilters(new android.text.InputFilter[]{
+                new android.text.InputFilter.LengthFilter(GREETING_LIMIT)});
+        greeting.setText(startText);
+        greeting.setSelection(greeting.getText().length());
+        final TextView greetingCount = text("", 11, INK3, false);
+        greetingCount.setPadding(dp(8), 0, 0, 0);
+
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(14), dp(20), dp(6));
-        box.addView(preview, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        int previewCap = Layouts.sharePreviewMaxDp(widthDp);
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(
+                previewCap > 0 ? dp(previewCap) : ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        previewParams.gravity = Gravity.CENTER_HORIZONTAL;
+
+        LinearLayout greetingRow = new LinearLayout(this);
+        greetingRow.setOrientation(LinearLayout.HORIZONTAL);
+        greetingRow.setGravity(Gravity.CENTER_VERTICAL);
+        greetingRow.setPadding(0, 0, 0, dp(10));
+        greetingRow.addView(greeting, weightParams(1, ViewGroup.LayoutParams.WRAP_CONTENT));
+        greetingRow.addView(greetingCount);
+        box.addView(greetingRow);
+        box.addView(preview, previewParams);
 
         final java.util.List<TextView[]> chipRows = new java.util.ArrayList<TextView[]>();
         final View[] leadRow = new View[1];
@@ -1500,7 +1563,8 @@ public class MainActivity extends Activity {
             public void run() {
                 int mode = dates[0] == 0 ? ShareCard.GREGORIAN_ONLY
                         : (dates[0] == 1 ? ShareCard.HIJRI_ONLY : ShareCard.BOTH);
-                ShareCard.Content content = cardContent(entry, event, realDay, leads[0] == 1, mode);
+                ShareCard.Content content = typedContent(greeting.getText().toString(), startText,
+                        cardDay, leads[0] == 1, mode);
                 preview.setLayout(ShareCard.layout(preview, shape[0], colour[0], content, ar));
                 leadRow[0].setVisibility(dates[0] == 2 ? View.VISIBLE : View.GONE);
                 for (int i = 0; i < chipRows.size(); i++) {
@@ -1519,6 +1583,16 @@ public class MainActivity extends Activity {
                 }
             }
         };
+
+        greeting.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            public void onTextChanged(CharSequence text, int start, int before, int count) { }
+            public void afterTextChanged(android.text.Editable text) {
+                greetingCount.setText(Numerals.apply(text.length() + " / " + GREETING_LIMIT));
+                refresh.run();
+            }
+        });
+        greetingCount.setText(Numerals.apply(greeting.getText().length() + " / " + GREETING_LIMIT));
 
         chipRows.add(chipRow(box, t("الشكل", "Shape"),
                 new String[]{t("مربع", "Square"), t("عريض", "Wide")},
@@ -1545,7 +1619,8 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 int mode = dates[0] == 0 ? ShareCard.GREGORIAN_ONLY
                         : (dates[0] == 1 ? ShareCard.HIJRI_ONLY : ShareCard.BOTH);
-                ShareCard.Content content = cardContent(entry, event, realDay, leads[0] == 1, mode);
+                ShareCard.Content content = typedContent(greeting.getText().toString(), startText,
+                        cardDay, leads[0] == 1, mode);
                 preview.setLayout(ShareCard.layout(preview, shape[0], colour[0], content, ar));
                 android.graphics.Bitmap bitmap = preview.toBitmap();
                 if (bitmap == null) {
@@ -1578,12 +1653,18 @@ public class MainActivity extends Activity {
         }), navParams());
         box.addView(actions);
 
+        // The sheet scrolls, because the greeting field brings up the keyboard: a dialog squeezed
+        // by the keyboard would otherwise squash its own children instead of scrolling them.
+        ScrollView sheet = new ScrollView(this);
+        sheet.addView(box);
+
         AlertDialog dialog = dialogBuilder()
                 .setTitle(t("شارك المناسبة", "Share the occasion"))
-                .setView(box)
+                .setView(sheet)
                 .create();
         holder[0] = dialog;
         dialog.show();
+        keepKeyboardDown(dialog, box);
         refresh.run();
     }
 
@@ -2307,6 +2388,17 @@ public class MainActivity extends Activity {
             recreate();
             return;
         }
+        if (!updateChecked) {
+            updateChecked = true;
+            // one quiet request a day at most: it says something only when there is a newer version
+            UpdateCheck.maybeCheck(this, new UpdateCheck.Listener() {
+                public void onResult(String version, String link) {
+                    if (version.length() > 0 && !isFinishing()) {
+                        UpdateCheck.prompt(MainActivity.this, version, link);
+                    }
+                }
+            });
+        }
         if (!occasionSyncRan) {
             occasionSyncRan = true;
             // Nothing is written to a calendar, and nothing is read back, unless he turned that on.
@@ -2964,7 +3056,7 @@ public class MainActivity extends Activity {
     private TextView text(String value, int sizeSp, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(value);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, Layouts.scaled(sizeSp, widthDp));
         t.setTextColor(color);
         int weight = Settings.weight(this);
         Typeface base = style == 1 ? Typeface.create("sans-serif-light", Typeface.NORMAL)
