@@ -98,7 +98,17 @@ if "Update.dueFor(" not in update_check or "setUpdateCheckedVersion(" not in upd
     problems.append("the check does not record the installed version, so an install waits out the "
                     "previous version's day")
 
-# 8. the blue covers the name only: the words around it are ordinary text, so the line is painted
+# 8. the update notice takes its light or dark from the app's own rule, not from the phone alone:
+# reading the phone's mode is what put the dialog in the wrong theme whenever the app's choice and
+# the phone's disagreed. And a manual check must be able to say it could not reach the server,
+# instead of claiming the installed version is the latest.
+if "AppTheme.dark(" not in update_check:
+    problems.append("the update notice does not ask the app which theme it is in")
+settings_text = read("SettingsActivity.java")
+if "reached" not in settings_text:
+    problems.append("the manual check cannot tell a failure from being up to date")
+
+# 9. the blue covers the name only: the words around it are ordinary text, so the line is painted
 # as one string with two colours rather than handed a single colour for the whole sentence.
 about = read("AboutActivity.java")
 if "ForegroundColorSpan" not in about:

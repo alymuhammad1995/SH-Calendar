@@ -144,10 +144,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean shouldBeDark() {
-        int theme = Settings.theme(this);
-        if (theme == 1) return true;
-        if (theme == 0) return false;
-        return systemIsDark();
+        return AppTheme.dark(Settings.theme(this), systemIsDark());
     }
 
     /** Text that sits on the solid teal: white on the dark teal, near-black on the light mint. */
@@ -2438,8 +2435,11 @@ public class MainActivity extends Activity {
             updateChecked = true;
             // one quiet request a day at most: it says something only when there is a newer version
             UpdateCheck.maybeCheck(this, new UpdateCheck.Listener() {
-                public void onResult(String version, String link) {
+                public void onResult(String version, String link, boolean reached) {
                     if (version.length() > 0) showUpdateNotice(version, link);
+                    // a request that never got through is not a check: the next resume tries
+                    // again instead of the day being spent on a failure
+                    if (!reached) updateChecked = false;
                 }
             });
         }

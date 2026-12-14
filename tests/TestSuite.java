@@ -24,6 +24,7 @@ import com.aly.hijricalendar.Update;
 import com.aly.hijricalendar.Layouts;
 import com.aly.hijricalendar.Week;
 import com.aly.hijricalendar.Palette;
+import com.aly.hijricalendar.AppTheme;
 import com.aly.hijricalendar.OccasionKind;
 
 import java.util.List;
@@ -99,6 +100,21 @@ public class TestSuite {
                 Update.shouldOffer("2.17", "2.16.9", "2.16.10"), "");
         check("saying later to an older one does not silence a newer one",
                 Update.shouldOffer("2.16.10", "2.16.9", "2.16.8"), "");
+
+        // What a check reports is not the same as what it may prompt about. "Later" silences the
+        // quiet prompt; it never turns a published update into "you are on the latest version".
+        check("a manual check reports a version he put off",
+                Update.reports("2.16.12", "2.16.11", "2.16.12", true), "");
+        check("a manual check reports a version newer than the one he put off",
+                Update.reports("2.16.13", "2.16.11", "2.16.12", true), "");
+        check("the quiet check stays quiet about the version he put off",
+                !Update.reports("2.16.12", "2.16.11", "2.16.12", false), "");
+        check("the quiet check reports a newer version than the one he put off",
+                Update.reports("2.16.13", "2.16.11", "2.16.12", false), "");
+        check("a manual check does not report the version he is on",
+                !Update.reports("2.16.11", "2.16.11", "", true), "");
+        check("a manual check does not report an older version",
+                !Update.reports("2.16.10", "2.16.11", "", true), "");
     }
 
     /**
@@ -109,6 +125,17 @@ public class TestSuite {
      * Where the week starts, and what that does to a month grid: the blanks before the first of the
      * month, the header order, and a week that straddles two months.
      */
+    /**
+     * The app's own answer to "is this dark": his setting wins, and only the third setting follows
+     * the phone. The update notice read the phone alone, which is why it came up in the wrong theme.
+     */
+    static void themeTests() {
+        check("light stays light in a dark phone", !AppTheme.dark(0, true), "");
+        check("dark stays dark in a light phone", AppTheme.dark(1, false), "");
+        check("the third setting follows a dark phone", AppTheme.dark(AppTheme.AUTO, true), "");
+        check("the third setting follows a light phone", !AppTheme.dark(AppTheme.AUTO, false), "");
+    }
+
     /**
      * The one blue in the app: the developer's name on the about card. It has to be legible on the
      * card in both themes, and it has to actually be blue.
@@ -951,6 +978,7 @@ public class TestSuite {
         updateTests();
         layoutTests();
         weekTests();
+        themeTests();
         paletteTests();
         personalTests();
         writePathTests();

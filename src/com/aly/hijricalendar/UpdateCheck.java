@@ -29,9 +29,14 @@ public final class UpdateCheck {
     public static final String ENDPOINT =
             "https://api.github.com/repos/alymuhammad1995/hijri-calendar-aly/releases/latest";
 
-    /** What the caller hears back. Version and link are empty when there is nothing to show. */
+    /**
+     * What the caller hears back. Version and link are empty when there is nothing to show.
+     *
+     * reached says whether the server answered at all: a check that could not get through must not
+     * be reported as "you are on the latest version", which is a claim the app has not earned.
+     */
     public interface Listener {
-        void onResult(String version, String link);
+        void onResult(String version, String link, boolean reached);
     }
 
     private UpdateCheck() {}
@@ -39,23 +44,28 @@ public final class UpdateCheck {
     /** Checks only when it is due, which is what every ordinary app start uses. */
     public static void maybeCheck(Context context, Listener listener) {
         if (!Settings.updateCheck(context)) {
-            if (listener != null) listener.onResult("", "");
+            if (listener != null) listener.onResult("", "", true);
             return;
         }
         if (!Update.dueFor(Settings.updateCheckedAt(context), Settings.updateCheckedVersion(context),
                 versionName(context), System.currentTimeMillis())) {
-            if (listener != null) listener.onResult("", "");
+            if (listener != null) listener.onResult("", "", true);
             return;
         }
-        check(context, listener);
+        check(context, listener, false);
     }
 
     /** Checks now, whatever the clock says, for the button in settings. */
     public static void checkNow(Context context, Listener listener) {
-        check(context, listener);
+        check(context, listener, true);
     }
 
-    private static void check(final Context context, final Listener listener) {
+    /**
+     * The one request. manual is the difference between the two callers: a check he asked for
+     * reports any newer version and shows it, while the quiet one only speaks when it may prompt,
+     * which is where "later" is respected.
+     */
+    private static void check(final Context context, final Listener listener, final boolean manual) {
         final Context app = context.getApplicationContext();
         final String current = versionName(app);
         final Handler main = new Handler(Looper.getMainLooper());
@@ -66,20 +76,24 @@ public final class UpdateCheck {
                     public void run() {
                         String version = Update.versionIn(document);
                         String link = Update.linkIn(document);
+                        boolean reached = document.length() > 0;
                         // a check that never reached the server does not count as a check, so the
                         // next app start tries again instead of waiting a whole day
-                        if (document.length() > 0) {
+                        if (reached) {
                             Settings.setUpdateCheckedAt(app, System.currentTimeMillis());
                             Settings.setUpdateCheckedVersion(app, current);
                         }
-                        boolean newer = Update.shouldOffer(version, current, Settings.updateSnoozed(app));
+                        boolean report = Update.reports(version, current,
+                                Settings.updateSnoozed(app), manual);
                         // the finding is kept, not just shown: a dialog can not outlive the screen
                         // it was shown on, and every screen here rebuilds itself at some point
-                        if (newer) Settings.setUpdateOffered(app, version, link);
-                        if (newer) Notifications.showUpdate(app, version, link);
+                        if (report) Settings.setUpdateOffered(app, version, link);
+                        // the quiet check also leaves a notification; the one he asked for is
+                        // answered on the screen he asked it from
+                        if (report && !manual) Notifications.showUpdate(app, version, link);
                         if (listener != null) {
-                            if (newer) listener.onResult(version, link);
-                            else listener.onResult("", "");
+                            if (report) listener.onResult(version, link, reached);
+                            else listener.onResult("", "", reached);
                         }
                     }
                 });
@@ -124,9 +138,7 @@ public final class UpdateCheck {
     public static android.app.AlertDialog prompt(final android.app.Activity activity, final String version, final String link) {
         if (activity == null || activity.isFinishing()) return null;
         if (android.os.Build.VERSION.SDK_INT >= 17 && activity.isDestroyed()) return null;
-        boolean dark = (activity.getResources().getConfiguration().uiMode
-                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        boolean dark = AppTheme.dark(Settings.theme(activity), systemIsDark(activity));
         int theme = dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
                 : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
         boolean ar = Settings.isArabic(activity);
@@ -166,6 +178,17 @@ public final class UpdateCheck {
             return null;
         }
         return dialog;
+    }
+
+    /** The phone's own light or dark mode, which is only what the app's third setting follows. */
+    private static boolean systemIsDark(android.content.Context context) {
+        try {
+            return (context.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        } catch (Throwable error) {
+            return false;
+        }
     }
 
     /** The version the package reports, which is what the check compares against. */

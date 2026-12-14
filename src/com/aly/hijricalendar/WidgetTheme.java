@@ -10,8 +10,7 @@ public final class WidgetTheme {
 
     public static boolean isDark(Context context) {
         int theme = Settings.theme(context);
-        if (theme == 1) return true;
-        if (theme == 0) return false;
+        if (theme != AppTheme.AUTO) return AppTheme.dark(theme, false);
         try {
             int mode = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
             return mode == Configuration.UI_MODE_NIGHT_YES;

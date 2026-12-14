@@ -75,6 +75,19 @@ public final class Update {
         return compare(offered, snoozed) > 0;
     }
 
+    /**
+     * What a check reports back, as opposed to what it may put in front of him by itself.
+     *
+     * The two questions are not the same, and folding them into one is what made a manual check
+     * tell him he was on the latest version while a newer one was published: "later" silences the
+     * quiet prompt, it does not make the update stop existing. A check he asked for reports any
+     * newer version, snoozed or not.
+     */
+    public static boolean reports(String version, String current, String snoozed, boolean manual) {
+        if (!isNewer(version, current)) return false;
+        return manual || shouldOffer(version, current, snoozed);
+    }
+
     /** Whether enough time has passed since the last check. */
     public static boolean due(long lastCheckAt, long now) {
         if (lastCheckAt <= 0) return true;

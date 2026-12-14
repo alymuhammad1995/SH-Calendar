@@ -1016,14 +1016,30 @@ public class SettingsActivity extends Activity {
                 })));
         box.addView(note(t("بيتحقق مرة واحدة في اليوم، والتنزيل من صفحة الإصدار في المتصفح.",
                 "Checks once a day, and the download happens on the release page in your browser.")));
+        // A switch that is off is the reason no notice ever appears by itself, so the screen says
+        // so instead of leaving him to wonder why the app never mentions a new version.
+        if (!Settings.updateCheck(this)) {
+            box.addView(note(t("التحقق التلقائي مقفول، فالتطبيق مش هيسأل لوحده. «تحقق الآن» بيشتغل عادي في أي وقت.",
+                    "The automatic check is off, so the app will not ask by itself. \"Check now\" still works any time.")));
+        }
         return box;
     }
 
     /** Checks on demand and says what it found, without leaving the screen. */
     private void checkUpdatesNow() {
         UpdateCheck.checkNow(this, new UpdateCheck.Listener() {
-            public void onResult(String version, String link) {
+            public void onResult(String version, String link, boolean reached) {
                 if (isFinishing() || isDestroyed()) return;
+                if (!reached) {
+                    // Nothing was asked and nothing answered, so there is nothing to say about
+                    // versions: claiming "you are on the latest" here was a claim the app had not
+                    // earned, and it is what hid a published update from him.
+                    android.widget.Toast.makeText(SettingsActivity.this,
+                            t("مش قادر أوصل للسيرفر. جرّب تاني بعد شوية.",
+                                    "Could not reach the server. Try again in a moment."),
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 if (version.length() == 0) {
                     android.widget.Toast.makeText(SettingsActivity.this,
                             t("إنت على آخر إصدار", "You are on the latest version"),
