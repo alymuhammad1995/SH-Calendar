@@ -5,23 +5,53 @@ import android.graphics.Typeface;
 import android.os.Build;
 
 /**
- * The app's own typeface, bundled rather than downloaded.
+ * The app's own typefaces, bundled rather than downloaded.
  *
- * Apple's calendar is set in SF Pro, which cannot be shipped in an Android app, so the closest open
- * equivalents stand in: Inter for Latin, and IBM Plex Sans Arabic for Arabic, which is the closest
- * open match to SF Arabic and carries Latin too, so an Arabic screen with an English name in it
- * keeps one voice. Both are under the SIL Open Font License, and both texts travel in the app.
+ * Apple's calendar is set in SF Pro and SF Arabic, and neither can be shipped in an Android app,
+ * so open equivalents stand in. There are four pairings, and he picks one in settings:
  *
- * The font he can choose in settings still decides the shape: light, regular, or the phone's serif.
- * Everything else about a line - his weight setting, a bold heading - is resolved here, so a screen
- * never has to know which file a weight lives in.
+ *   0  Inter + IBM Plex Sans Arabic   the narrow, technical Arabic
+ *   1  Inter + Noto Sans Arabic       the closest to SF Arabic, and the default
+ *   2  Inter + Almarai                the more geometric Arabic
+ *   3  Public Sans + Almarai          a Latin face that leaves Inter behind
+ *
+ * Every family is under the SIL Open Font License, and every licence text travels in the app.
+ * Two of the Arabic families ship without a medium weight, so there the regular stands in; a
+ * pairing never quietly falls back to the phone's own face.
+ *
+ * His font style setting still decides the shape - light, regular, or the phone's serif - and his
+ * weight setting still decides the heft. Everything else about a line is resolved here, so a
+ * screen never has to know which file a weight lives in.
  */
 public final class Fonts {
 
+    public static final int PAIRS = 4;
+    public static final int PAIR_PLEX = 0, PAIR_NOTO = 1, PAIR_ALMARAI = 2, PAIR_PUBLIC = 3;
+
+    /** The bundled Arabic families, in the order the widget layouts index them. */
+    public static final int FACE_PLEX = 0, FACE_NOTO = 1, FACE_ALMARAI = 2;
+
     private static Typeface interRegular, interMedium, interBold, interLight;
     private static Typeface plexRegular, plexMedium, plexBold;
+    private static Typeface notoRegular, notoBold;
+    private static Typeface almaraiRegular, almaraiBold;
+    private static Typeface publicRegular, publicBold;
 
     private Fonts() {}
+
+    public static int clampPair(int pair) {
+        return Math.max(0, Math.min(PAIRS - 1, pair));
+    }
+
+    /** Which bundled Arabic family a pairing draws its Arabic in. */
+    public static int face(int pair) {
+        switch (clampPair(pair)) {
+            case PAIR_PLEX: return FACE_PLEX;
+            case PAIR_ALMARAI:
+            case PAIR_PUBLIC: return FACE_ALMARAI;
+            default: return FACE_NOTO;
+        }
+    }
 
     /** True when the bundled fonts can be read at all, which Android 8 and later always can. */
     private static boolean available() {
@@ -35,6 +65,8 @@ public final class Fonts {
             return null;
         }
     }
+
+    // which: 0 regular, 1 medium, 2 bold, 3 light.
 
     private static Typeface inter(Context context, int which) {
         if (which == 1) {
@@ -66,9 +98,63 @@ public final class Fonts {
         return plexRegular;
     }
 
+    /** Noto Sans Arabic ships regular and bold only, so medium and light read as regular. */
+    private static Typeface noto(Context context, int which) {
+        if (which == 2) {
+            if (notoBold == null) notoBold = load(context, R.font.noto_ar_bold);
+            return notoBold;
+        }
+        if (notoRegular == null) notoRegular = load(context, R.font.noto_ar_regular);
+        return notoRegular;
+    }
+
+    /** Almarai ships regular and bold only, so medium and light read as regular. */
+    private static Typeface almarai(Context context, int which) {
+        if (which == 2) {
+            if (almaraiBold == null) almaraiBold = load(context, R.font.almarai_bold);
+            return almaraiBold;
+        }
+        if (almaraiRegular == null) almaraiRegular = load(context, R.font.almarai_regular);
+        return almaraiRegular;
+    }
+
+    /** Public Sans is bundled regular and bold only, so medium and light read as regular. */
+    private static Typeface publicSans(Context context, int which) {
+        if (which == 2) {
+            if (publicBold == null) publicBold = load(context, R.font.publicsans_bold);
+            return publicBold;
+        }
+        if (publicRegular == null) publicRegular = load(context, R.font.publicsans_regular);
+        return publicRegular;
+    }
+
+    /** The Arabic face of a pairing, for a screen that has to show a face other than the chosen one. */
+    public static Typeface arabic(Context context, int pair, int which) {
+        switch (face(pair)) {
+            case FACE_PLEX: return plex(context, which);
+            case FACE_ALMARAI: return almarai(context, which);
+            default: return noto(context, which);
+        }
+    }
+
+    /** The Latin face of a pairing. */
+    public static Typeface latin(Context context, int pair, int which) {
+        return clampPair(pair) == PAIR_PUBLIC ? publicSans(context, which) : inter(context, which);
+    }
+
+    /** The Arabic face of a pairing, plain or bold, for the settings list. */
+    public static Typeface arabic(Context context, int pair, boolean bold) {
+        return arabic(context, pair, bold ? 2 : 0);
+    }
+
+    /** The Latin face of a pairing, plain or bold, for the settings list. */
+    public static Typeface latin(Context context, int pair, boolean bold) {
+        return latin(context, pair, bold ? 2 : 0);
+    }
+
     /**
      * The typeface for a line: his font style first (serif stays the phone's own), then the bold
-     * flag and his weight setting, then the language, which picks the family.
+     * flag and his weight setting, then the pairing he picked, which decides both families.
      */
     public static Typeface of(Context context, boolean bold, int weight, int style) {
         boolean heavy = bold || weight == 2;
@@ -81,11 +167,12 @@ public final class Fonts {
             if (weight == 1) base = Typeface.create("sans-serif-medium", Typeface.NORMAL);
             return Typeface.create(base, heavy ? Typeface.BOLD : Typeface.NORMAL);
         }
+        int pair = Settings.fontPair(context);
         int which = heavy ? 2 : (weight == 1 ? 1 : (style == 1 ? 3 : 0));
         Typeface picked = Settings.isArabic(context)
-                ? plex(context, which)
+                ? arabic(context, pair, which)
                 // Arabic has no light weight bundled, so a light choice reads as regular there
-                : inter(context, which);
+                : latin(context, pair, which);
         if (picked == null) return Typeface.DEFAULT;
         return picked;
     }

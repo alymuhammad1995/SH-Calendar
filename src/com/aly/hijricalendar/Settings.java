@@ -17,6 +17,7 @@ public final class Settings {
     private static final String KEY_HIDDEN = "hidden_calendars";
     private static final String KEY_NUMERALS = "numerals";
     private static final String KEY_WEIGHT = "weight";
+    private static final String KEY_FONT = "font_pair";
     private static final String KEY_GEN = "generation";
     private static final String KEY_CHANGED_AT = "changed_at";
     private static final String KEY_ACCOUNT = "account_name";
@@ -294,6 +295,19 @@ public final class Settings {
     public static int weight(Context context) {
         int value = prefs(context).getInt(KEY_WEIGHT, 1);
         return Math.max(0, Math.min(2, value));
+    }
+
+    /**
+     * Which bundled font pairing the whole app is drawn in: 0 Plex, 1 Noto (the default),
+     * 2 Almarai, 3 Public Sans + Almarai. See Fonts for what each one is.
+     */
+    public static int fontPair(Context context) {
+        return Fonts.clampPair(prefs(context).getInt(KEY_FONT, Fonts.PAIR_NOTO));
+    }
+
+    public static void setFontPair(Context context, int pair) {
+        prefs(context).edit().putInt(KEY_FONT, Fonts.clampPair(pair)).apply();
+        bump(context);
     }
 
     public static void setWeight(Context context, int weight) {

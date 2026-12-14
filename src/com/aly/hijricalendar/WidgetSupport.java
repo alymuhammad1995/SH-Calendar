@@ -51,16 +51,37 @@ public final class WidgetSupport {
 
     private WidgetSupport() {}
 
-    /** Layout for a widget in the chosen font style. */
-    static int layoutFor(Class<?> provider, int style) {
+    /**
+     * Layout ids indexed [face][style]: face 0 Plex, 1 Noto, 2 Almarai; style 0 clear, 1 light,
+     * 2 naskh. Only the two sans styles carry a bundled font, so naskh has one layout.
+     */
+    private static final int[][] MONTH_LAYOUTS = {
+            {R.layout.widget_month_s0, R.layout.widget_month_s1, R.layout.widget_month_s2},
+            {R.layout.widget_month_s0_n, R.layout.widget_month_s1_n, R.layout.widget_month_s2},
+            {R.layout.widget_month_s0_a, R.layout.widget_month_s1_a, R.layout.widget_month_s2},
+    };
+    private static final int[][] STRIP_LAYOUTS = {
+            {R.layout.widget_strip_s0, R.layout.widget_strip_s1, R.layout.widget_strip_s2},
+            {R.layout.widget_strip_s0_n, R.layout.widget_strip_s1_n, R.layout.widget_strip_s2},
+            {R.layout.widget_strip_s0_a, R.layout.widget_strip_s1_a, R.layout.widget_strip_s2},
+    };
+    private static final int[][] SQUARE_LAYOUTS = {
+            {R.layout.widget_square_s0, R.layout.widget_square_s1, R.layout.widget_square_s2},
+            {R.layout.widget_square_s0_n, R.layout.widget_square_s1_n, R.layout.widget_square_s2},
+            {R.layout.widget_square_s0_a, R.layout.widget_square_s1_a, R.layout.widget_square_s2},
+    };
+
+    /** Layout for a widget in the chosen font style and the chosen pairing's Arabic face. */
+    static int layoutFor(Class<?> provider, int style, int face) {
         int s = Math.max(0, Math.min(2, style));
+        int f = Math.max(0, Math.min(2, face));
         if (provider == WidgetMonth.class || provider == WidgetMonthGreg.class) {
-            return s == 1 ? R.layout.widget_month_s1 : s == 2 ? R.layout.widget_month_s2 : R.layout.widget_month_s0;
+            return MONTH_LAYOUTS[f][s];
         }
         if (provider == WidgetStrip.class || provider == WidgetStripGreg.class) {
-            return s == 1 ? R.layout.widget_strip_s1 : s == 2 ? R.layout.widget_strip_s2 : R.layout.widget_strip_s0;
+            return STRIP_LAYOUTS[f][s];
         }
-        return s == 1 ? R.layout.widget_square_s1 : s == 2 ? R.layout.widget_square_s2 : R.layout.widget_square_s0;
+        return SQUARE_LAYOUTS[f][s];
     }
 
     static void refresh(Context context) {
@@ -98,7 +119,8 @@ public final class WidgetSupport {
     static RemoteViews buildWidget(Context context, Class<?> provider) {
         boolean ar = Settings.isArabic(context);
         int adjust = Settings.adjust(context);
-        int layout = layoutFor(provider, Settings.style(context));
+        int layout = layoutFor(provider, Settings.style(context),
+                Fonts.face(Settings.fontPair(context)));
         int today = Settings.todayReal();
         int[] h = HijriCal.fromDayNumber(today + adjust);
 

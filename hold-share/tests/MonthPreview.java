@@ -31,7 +31,8 @@ public final class MonthPreview {
         int today = HijriCal.gregToDayNumber(2026, 12, 14);
         widget("/downloads/widget-month-greg-21614.png", today, true);
         widget("/downloads/widget-month-hijri-21614.png", today, false);
-        monthCard("/downloads/month-view-21614.png", today);
+        monthCard("/downloads/month-view-21614.png", today, false);
+        monthCard("/downloads/month-view-21614-dark.png", today, true);
         System.out.println("done");
     }
 
@@ -110,7 +111,18 @@ public final class MonthPreview {
 
     // ---------- the in-app month card
 
-    static void monthCard(String out, int today) throws Exception {
+    static void monthCard(String out, int today, boolean dark) throws Exception {
+        // the app's own dark palette, the values it paints with
+        int bg = dark ? 0xFF14100F : BG;
+        int card = dark ? 0xFF1E1918 : CARD;
+        int ink = dark ? 0xFFFCFAF9 : INK;
+        int ink2 = dark ? 0xFFCFC7C3 : INK2;
+        int ink3 = dark ? 0xFFB0A7A3 : INK3;
+        int teal = dark ? 0xFF7FC0AE : TEAL;
+        int tealWash = dark ? 0xFF22302C : TEAL_WASH;
+        int onTeal = dark ? 0xFF0E1A16 : 0xFFFFFFFF;
+        int hijriText = dark ? Palette.HIJRI_TODAY_TEXT_DARK : Palette.HIJRI_TODAY_TEXT_LIGHT;
+        int hijriWash = dark ? Palette.HIJRI_TODAY_WASH_DARK : Palette.HIJRI_TODAY_WASH_LIGHT;
         int width = 760, pad = 40, cardPad = 36;
         int[] greg = HijriCal.dayNumberToGreg(today);
         int monthStart = HijriCal.gregToDayNumber(greg[0], greg[1], 1);
@@ -123,9 +135,9 @@ public final class MonthPreview {
         BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
         aa(g);
-        g.setColor(new Color(BG));
+        g.setColor(new Color(bg));
         g.fillRect(0, 0, width, height);
-        g.setColor(new Color(CARD));
+        g.setColor(new Color(card));
         g.fill(new RoundRectangle2D.Float(pad, pad, width - 2 * pad, height - 2 * pad, 40, 40));
 
         int left = pad + cardPad, right = width - pad - cardPad, inner = right - left;
@@ -133,7 +145,7 @@ public final class MonthPreview {
         g.setFont(arabic.deriveFont(64f));
         FontMetrics fm = g.getFontMetrics();
         String title = Numerals.apply(HijriCal.gregMonthName(greg[1], true) + " " + greg[0]);
-        g.setColor(new Color(INK));
+        g.setColor(new Color(ink));
         g.drawString(title, left + (inner - fm.stringWidth(title)) / 2, pad + cardPad + fm.getAscent());
 
         int[] first = HijriCal.fromDayNumber(monthStart);
@@ -144,7 +156,7 @@ public final class MonthPreview {
                         + " " + first[0] + " هـ";
         g.setFont(arabic.deriveFont(32f));
         fm = g.getFontMetrics();
-        g.setColor(new Color(INK2));
+        g.setColor(new Color(ink2));
         String sub = Numerals.apply(hijri);
         g.drawString(sub, left + (inner - fm.stringWidth(sub)) / 2, pad + cardPad + 116);
 
@@ -157,16 +169,16 @@ public final class MonthPreview {
         int cx0 = left + (inner - totalW) / 2;
         for (int i = 0; i < 3; i++) {
             int x = cx0 + i * (chipW + gap);
-            g.setColor(new Color(TEAL_WASH));
+            g.setColor(new Color(tealWash));
             g.fill(new RoundRectangle2D.Float(x, navTop, chipW, 60, 24, 24));
-            g.setColor(new Color(TEAL));
+            g.setColor(new Color(teal));
             g.drawString(chips[i], x + (chipW - fm.stringWidth(chips[i])) / 2, navTop + 42);
         }
 
         int headerTop = navTop + 96;
         g.setFont(arabic.deriveFont(24f));
         fm = g.getFontMetrics();
-        g.setColor(new Color(INK3));
+        g.setColor(new Color(ink3));
         for (int i = 0; i < 7; i++) {
             String label = HijriCal.weekdayShort(Week.weekdayAt(6, i), true);
             int cx = left + inner * (6 - i) / 6;
@@ -188,11 +200,11 @@ public final class MonthPreview {
             String bigText = Numerals.apply(String.valueOf(gh[2]));
             if (isToday) {
                 int d = 74;
-                g.setColor(new Color(TEAL));
+                g.setColor(new Color(teal));
                 g.fill(new Ellipse2D.Float(cx - d / 2f, cy - d / 2f - 12, d, d));
                 g.setColor(Color.WHITE);
             } else {
-                g.setColor(new Color(INK));
+                g.setColor(new Color(ink));
             }
             g.drawString(bigText, cx - big.stringWidth(bigText) / 2, cy - 12 + big.getAscent() / 2 - 4);
             g.setFont(arabic.deriveFont(24f));
@@ -202,11 +214,11 @@ public final class MonthPreview {
                 // the Hijri half of today, on its warm sand wash
                 // the pill is the small line's own height, as the app draws it
                 int w = small.stringWidth(smallText) + 18, hgt = 26;
-                g.setColor(new Color(Palette.HIJRI_TODAY_WASH_LIGHT));
+                g.setColor(new Color(hijriWash));
                 g.fill(new RoundRectangle2D.Float(cx - w / 2f, cy + 44 - hgt / 2f, w, hgt, 9, 9));
-                g.setColor(new Color(Palette.HIJRI_TODAY_TEXT_LIGHT));
+                g.setColor(new Color(hijriText));
             } else {
-                g.setColor(new Color(INK3));
+                g.setColor(new Color(ink3));
             }
             g.drawString(smallText, cx - small.stringWidth(smallText) / 2, cy + 52);
         }

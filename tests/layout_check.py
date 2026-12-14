@@ -62,20 +62,34 @@ for dow, day, _ in aliases:
         fails.append('alias Ic%s_%s has no icon of its own' % (dow, day))
         break
 
-# The app carries its own typeface: Inter for Latin and IBM Plex Sans Arabic for Arabic, both
+# The app carries its own typefaces: four pairings he can pick between in settings, every family
 # under the SIL Open Font License, bundled rather than downloaded.
 for needed in ('inter_regular', 'inter_medium', 'inter_bold', 'inter_light',
-               'plex_ar_regular', 'plex_ar_medium', 'plex_ar_bold', 'inter', 'plex_ar'):
+               'plex_ar_regular', 'plex_ar_medium', 'plex_ar_bold',
+               'noto_ar_regular', 'noto_ar_bold', 'almarai_regular', 'almarai_bold',
+               'publicsans_regular', 'publicsans_bold',
+               'inter', 'plex_ar', 'noto_ar', 'almarai', 'publicsans'):
     if not (root / ('res/font/%s.ttf' % needed)).exists() and not (root / ('res/font/%s.xml' % needed)).exists():
         fails.append('missing bundled font %s' % needed)
 # the licence texts travel inside the app, as the SIL Open Font License requires
-for licence in ('font_licence_inter.txt', 'font_licence_ibm_plex.txt'):
+for licence in ('font_licence_inter.txt', 'font_licence_ibm_plex.txt', 'font_licence_noto.txt',
+                'font_licence_almarai.txt', 'font_licence_publicsans.txt'):
     if not (root / ('res/raw/%s' % licence)).exists():
         fails.append('missing font licence %s' % licence)
+# every widget layout must name one of the bundled Arabic families, so no widget can fall back to
+# the phone's own face; the naskh variants ask for the phone's serif on purpose.
+bundled = ('@font/plex_ar', '@font/noto_ar', '@font/almarai')
 for layout in (root / 'res/layout').glob('widget_*.xml'):
     text = layout.read_text(encoding='utf-8')
-    if '@font/plex_ar' not in text and 'fontFamily="serif"' not in text:
+    if not any(f in text for f in bundled) and 'fontFamily="serif"' not in text:
         fails.append('%s does not use the bundled font' % layout.name)
+# every sans widget layout needs a variant per Arabic face, or a pairing would draw the widget in
+# the wrong family
+for base in ('widget_month_s0', 'widget_month_s1', 'widget_strip_s0', 'widget_strip_s1',
+             'widget_square_s0', 'widget_square_s1'):
+    for suffix in ('', '_n', '_a'):
+        if not (root / ('res/layout/%s%s.xml' % (base, suffix))).exists():
+            fails.append('missing widget layout %s%s.xml' % (base, suffix))
 
 print('layout and manifest checks: %d problem(s)' % len(fails))
 for f in fails:

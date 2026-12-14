@@ -249,8 +249,17 @@ public class SettingsActivity extends Activity {
                     }
                 })));
 
+        // The whole app's typeface. Each option is drawn in its own two faces, so the list shows
+        // what he is choosing before he chooses it.
+        TextView current = faceChip(fontPairName(Settings.fontPair(this)),
+                Fonts.latin(this, Settings.fontPair(this), true), false);
+        current.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showFontPicker(); }
+        });
+        box.addView(row(R.drawable.ic_set_font, t("الخط", "Font"), current));
+
         String[] fonts = {t("واضح", "Clear"), t("رفيع", "Light"), t("نسخ", "Naskh")};
-        box.addView(row(R.drawable.ic_set_font, t("نوع الخط", "Font"),
+        box.addView(row(R.drawable.ic_set_font, t("شكل الخط", "Font shape"),
                 chips(fonts, Settings.style(this), new OnPick() {
                     public void pick(int index) {
                         Settings.setStyle(SettingsActivity.this, index);
@@ -279,8 +288,95 @@ public class SettingsActivity extends Activity {
         return box;
     }
 
-    /** Every day of the week, Saturday first because that is the default, with his choice marked. */
-    private void showFirstDayPicker() {
+    /** The Latin name of a pairing: the part that tells the four of them apart. */
+    private static String fontPairName(int pair) {
+        switch (Fonts.clampPair(pair)) {
+            case Fonts.PAIR_PLEX: return "Inter + Plex";
+            case Fonts.PAIR_ALMARAI: return "Inter + Almarai";
+            case Fonts.PAIR_PUBLIC: return "Public Sans + Almarai";
+            default: return "Inter + Noto";
+        }
+    }
+
+    /** The four pairings, each drawn in its own two faces, so the choice is visible before picking. */
+    private void showFontPicker() {
+        final int current = Settings.fontPair(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(4), dp(4), dp(4), dp(4));
+        list.setBackgroundColor(CARD);
+        final AlertDialog[] holder = new AlertDialog[1];
+        for (int i = 0; i < Fonts.PAIRS; i++) {
+            final int pair = i;
+            list.addView(fontOptionRow(pair, pair == current, new View.OnClickListener() {
+                public void onClick(View v) {
+                    Settings.setFontPair(SettingsActivity.this, pair);
+                    if (holder[0] != null) holder[0].dismiss();
+                    refreshAll();
+                    rebuild();
+                }
+            }));
+            if (i < Fonts.PAIRS - 1) list.addView(hairline());
+        }
+
+        int theme = dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+        holder[0] = new AlertDialog.Builder(this, theme)
+                .setTitle(t("الخط", "Font"))
+                .setView(list)
+                .setNegativeButton(t("إلغاء", "Cancel"), null)
+                .create();
+        holder[0].show();
+    }
+
+    /**
+     * One pairing: its Latin name in that pairing's Latin face, and an Arabic line in that
+     * pairing's Arabic face, so both halves of the choice are on show.
+     */
+    private View fontOptionRow(int pair, boolean selected, View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), dp(10), dp(12), dp(10));
+
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        TextView name = new TextView(this);
+        name.setText(fontPairName(pair));
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, Layouts.scaled(15, widthDp));
+        name.setTextColor(selected ? TEAL : INK);
+        name.setTypeface(Fonts.latin(this, pair, selected));
+        column.addView(name);
+
+        TextView sample = new TextView(this);
+        sample.setText("ديسمبر " + Numerals.apply("2026"));
+        sample.setTextSize(TypedValue.COMPLEX_UNIT_SP, Layouts.scaled(13, widthDp));
+        sample.setTextColor(selected ? TEAL : INK3);
+        sample.setTypeface(Fonts.arabic(this, pair, false));
+        sample.setPadding(0, dp(2), 0, 0);
+        column.addView(sample);
+
+        row.addView(column, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (selected) row.addView(text("\u2713", 15, TEAL, true));
+        row.setOnClickListener(click);
+        return row;
+    }
+
+    /** A chip drawn in a face of our choosing, for a list that shows faces other than the chosen one. */
+    private TextView faceChip(String label, Typeface face, boolean selected) {
+        TextView chip = new TextView(this);
+        chip.setText(label);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, Layouts.scaled(12, widthDp));
+        chip.setTextColor(selected ? (dark ? 0xFF0E1A16 : Color.WHITE) : INK2);
+        chip.setTypeface(face);
+        chip.setGravity(Gravity.CENTER);
+        chip.setBackground(round(selected ? TEAL : FIELD, 9, 0, 0));
+        chip.setPadding(dp(10), dp(6), dp(10), dp(6));
+        return chip;
+    }
+
+    /** Every day of the week, Saturday first because that is the default, with his choice marked. */    private void showFirstDayPicker() {
         final int current = Settings.firstDay(this);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
