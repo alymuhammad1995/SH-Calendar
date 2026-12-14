@@ -120,6 +120,12 @@ public class TestSuite {
         check("the name reads on a dark card", dark >= 4.5, "contrast " + dark);
         check("the light blue is blue", blue(Palette.NAME_BLUE_LIGHT), "");
         check("the dark blue is blue", blue(Palette.NAME_BLUE_DARK), "");
+        // Only the name is blue; the words around it are ordinary text, and that text still has to
+        // read on the same card.
+        double textLight = Palette.contrast(Palette.TEXT_LIGHT, Palette.CARD_LIGHT);
+        double textDark = Palette.contrast(Palette.TEXT_DARK, Palette.CARD_DARK);
+        check("the words around the name read on a light card", textLight >= 4.5, "contrast " + textLight);
+        check("the words around the name read on a dark card", textDark >= 4.5, "contrast " + textDark);
         check("contrast of a colour with itself is one", Palette.contrast(0xFF123456, 0xFF123456) == 1.0, "");
         check("black on white is the maximum", Math.abs(Palette.contrast(0xFF000000, 0xFFFFFFFF) - 21.0) < 0.01, "");
     }

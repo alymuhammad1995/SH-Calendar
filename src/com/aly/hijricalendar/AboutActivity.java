@@ -38,11 +38,11 @@ public class AboutActivity extends Activity {
 
     private void palette() {
         if (WidgetTheme.isDark(this)) {
-            BG = 0xFF14100F; CARD = 0xFF1E1918; INK = 0xFFFCFAF9; INK2 = 0xFFCFC7C3; INK3 = 0xFFB0A7A3;
+            BG = 0xFF14100F; CARD = 0xFF1E1918; INK = 0xFFFCFAF9; INK2 = Palette.TEXT_DARK; INK3 = 0xFFB0A7A3;
             TEAL = 0xFF7FC0AE; TEAL_WASH = 0xFF22302C;
             BLUE = Palette.NAME_BLUE_DARK;
         } else {
-            BG = 0xFFF7F4F2; CARD = 0xFFFFFFFF; INK = 0xFF17120F; INK2 = 0xFF4A4441; INK3 = 0xFF635C59;
+            BG = 0xFFF7F4F2; CARD = 0xFFFFFFFF; INK = 0xFF17120F; INK2 = Palette.TEXT_LIGHT; INK3 = 0xFF635C59;
             TEAL = 0xFF2F7D6C; TEAL_WASH = 0xFFEAF2EF;
             BLUE = Palette.NAME_BLUE_LIGHT;
         }
@@ -125,8 +125,17 @@ public class AboutActivity extends Activity {
         version.setBackground(round(TEAL_WASH, 10, 0, 0));
         card.addView(version);
 
-        // the name in the app's own blue, chosen against both cards rather than picked by eye
-        TextView by = text(t("مطور بواسطة Aly Shoughi", "Developed by Aly Shoughi"), 14, BLUE, false);
+        // Only the name carries the app's own blue: the words around it are ordinary text, and the
+        // blue was chosen against both cards rather than picked by eye. One line, one view, two
+        // colours, so the line still centres and wraps as a single sentence in either language.
+        String prefix = t("مطور بواسطة ", "Developed by ");
+        String who = "Aly Shoughi";
+        android.text.SpannableString byLine = new android.text.SpannableString(prefix + who);
+        byLine.setSpan(new android.text.style.ForegroundColorSpan(INK2), 0, prefix.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        byLine.setSpan(new android.text.style.ForegroundColorSpan(BLUE), prefix.length(), byLine.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView by = text(byLine, 14, INK2, false);
         by.setGravity(Gravity.CENTER);
         by.setPadding(0, dp(14), 0, dp(2));
         card.addView(by);
@@ -222,6 +231,10 @@ public class AboutActivity extends Activity {
     }
 
     private TextView text(String value, int sizeSp, int color, boolean bold) {
+        return text((CharSequence) value, sizeSp, color, bold);
+    }
+
+    private TextView text(CharSequence value, int sizeSp, int color, boolean bold) {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);

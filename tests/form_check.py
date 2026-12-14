@@ -98,6 +98,14 @@ if "Update.dueFor(" not in update_check or "setUpdateCheckedVersion(" not in upd
     problems.append("the check does not record the installed version, so an install waits out the "
                     "previous version's day")
 
+# 8. the blue covers the name only: the words around it are ordinary text, so the line is painted
+# as one string with two colours rather than handed a single colour for the whole sentence.
+about = read("AboutActivity.java")
+if "ForegroundColorSpan" not in about:
+    problems.append("the developer line is painted in one colour; only the name should be blue")
+if re.search(r'text\(t\("مطور بواسطة[^\)]*\), 14, BLUE', about):
+    problems.append("the whole developer line is blue; only the name should be")
+
 for problem in problems:
     print("form check: " + problem)
 print("form checks: %d problem(s)" % len(problems))

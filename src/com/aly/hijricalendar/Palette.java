@@ -24,6 +24,13 @@ public final class Palette {
     /** The same name on a dark card: lighter, at the same weight of contrast as the app's teal. */
     public static final int NAME_BLUE_DARK = 0xFF8AB4F8;
 
+    /**
+     * The ordinary secondary text the name sits inside: the words "developed by" and the rest of
+     * that line. Written here as well as in the screen's palette so the pair can be measured.
+     */
+    public static final int TEXT_LIGHT = 0xFF4A4441;
+    public static final int TEXT_DARK = 0xFFCFC7C3;
+
     /** WCAG contrast ratio between two opaque colours, from 1 (identical) to 21 (black on white). */
     public static double contrast(int a, int b) {
         double la = luminance(a);
