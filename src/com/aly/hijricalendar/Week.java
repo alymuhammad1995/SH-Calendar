@@ -46,4 +46,15 @@ public final class Week {
     public static int startOfWeek(int day, int first) {
         return day - columnOf(HijriCal.weekday(day), first);
     }
+
+    /**
+     * Where a logical column lands on screen.
+     *
+     * The app's own screens set their direction from his language, but a widget is laid out by the
+     * launcher, whose direction follows the phone's locale. When those two disagree the row has to
+     * be flipped here, or an Arabic widget on an English phone reads backwards.
+     */
+    public static int visualColumn(int column, boolean mirrored) {
+        return mirrored ? 6 - column : column;
+    }
 }

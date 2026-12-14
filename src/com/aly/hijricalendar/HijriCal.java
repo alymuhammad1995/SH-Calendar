@@ -244,6 +244,13 @@ public final class HijriCal {
         return r < 0 ? r + 7 : r;
     }
 
+    /** How many days a Gregorian month has, leap years included. */
+    public static int gregMonthLength(int gy, int gm) {
+        int nextYear = gm == 12 ? gy + 1 : gy;
+        int nextMonth = gm == 12 ? 1 : gm + 1;
+        return gregToDayNumber(nextYear, nextMonth, 1) - gregToDayNumber(gy, gm, 1);
+    }
+
     public static String hijriMonthName(int hm) {
         return (hm >= 1 && hm <= 12) ? HIJRI_MONTHS[hm - 1] : "";
     }
@@ -300,6 +307,18 @@ public final class HijriCal {
     public static final String[] WEEKDAYS_NARROW_EN = {
             "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"
     };
+
+    /**
+     * The single letter a month grid puts over each column, the way Apple's month widget does:
+     * S M T W T F S in English, and one letter of each Arabic name.
+     */
+    public static final String[] WEEKDAY_INITIALS_AR = {"ح", "ن", "ث", "ر", "خ", "ج", "س"};
+    public static final String[] WEEKDAY_INITIALS_EN = {"S", "M", "T", "W", "T", "F", "S"};
+
+    public static String weekdayInitial(int index, boolean arabic) {
+        int i = Math.max(0, Math.min(6, index));
+        return arabic ? WEEKDAY_INITIALS_AR[i] : WEEKDAY_INITIALS_EN[i];
+    }
 
     public static String weekdayNarrow(int index, boolean arabic) {
         int i = Math.max(0, Math.min(6, index));

@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
-    android:fontFamily="sans-serif"
+    android:fontFamily="@font/plex_ar"
     android:orientation="vertical"
     android:padding="7dp">
 

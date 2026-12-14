@@ -134,6 +134,14 @@ public class TestSuite {
         check("dark stays dark in a light phone", AppTheme.dark(1, false), "");
         check("the third setting follows a dark phone", AppTheme.dark(AppTheme.AUTO, true), "");
         check("the third setting follows a light phone", !AppTheme.dark(AppTheme.AUTO, false), "");
+        // The widget is laid out by the launcher, in the phone's direction, while its labels come
+        // from his language setting. When those disagree the columns are flipped.
+        check("a column stays where it is when the directions agree", Week.visualColumn(0, false) == 0, "");
+        check("the last column stays last when the directions agree", Week.visualColumn(6, false) == 6, "");
+        check("the first column moves to the far side when they disagree", Week.visualColumn(0, true) == 6, "");
+        check("the last column moves to the near side when they disagree", Week.visualColumn(6, true) == 0, "");
+        check("the middle column is the middle either way",
+                Week.visualColumn(3, true) == 3 && Week.visualColumn(3, false) == 3, "");
     }
 
     /**

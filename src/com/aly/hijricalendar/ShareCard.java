@@ -269,7 +269,7 @@ public final class ShareCard {
                 HijriCal.weekdayName(realDay, arabic),
                 primary,
                 secondary,
-                arabic ? "التقويم الهجري" : "Hijri Calendar",
+                "SH-Calendar",
                 leads,
                 mode);
     }

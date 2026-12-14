@@ -8,8 +8,11 @@ import android.os.Handler;
 import android.os.Looper;
 
 /**
- * Keeps the launcher icon on the alias that matches today's Hijri day, in the numeral style he
- * chose: Day07 for 123, Day07A for ١٢٣. Only one alias is ever enabled.
+ * Keeps the launcher icon on the alias that matches today's date: the short day name and the
+ * Gregorian day of the month, the way the iPhone's calendar icon reads. An alias exists for every
+ * pair of the seven day names and the thirty-one days, because an icon cannot be redrawn at
+ * runtime: the launcher reads the enabled alias, so the pair has to exist ahead of time. Only one
+ * alias is ever enabled.
  *
  * The app is launched through one of those aliases, so disabling the alias a running task came
  * from makes the system finish that task: the app drops to the launcher with no error and no
@@ -65,16 +68,17 @@ public final class IconSwitcher {
         if (started == 0) apply(context);
     }
 
-    /** The alias today's icon belongs on: the day, and the digits his numeral setting asks for. */
+    /**
+     * The alias today's icon belongs on: the Gregorian day of the month, and the day name it falls
+     * on. The Hijri date is deliberately not on the icon, and neither is the numeral setting: the
+     * pair is the whole of what the icon says, and a second numeral style would double the aliases
+     * for a difference the launcher draws a few millimetres wide.
+     */
     private static String wanted(Context context) {
-        int[] h = HijriCal.fromDayNumber(Settings.todayReal() + Settings.adjust(context));
-        int day = h == null ? 1 : h[2];
-        if (day < 1) day = 1;
-        if (day > 30) day = 30;
-        // The digits on the icon follow the numeral setting, never the language: Western numerals
-        // mean a Western day number whatever language the app is in. Following the language here
-        // made a language change rewrite the launcher component and end the running task.
-        return name(day, Settings.arabicIndic(context));
+        int today = Settings.todayReal();
+        int[] g = HijriCal.dayNumberToGreg(today);
+        if (g == null) return name(0, 1);
+        return name(HijriCal.weekday(today), g[2]);
     }
 
     /** Performs a recorded change. Only ever called with none of our screens started. */
@@ -90,15 +94,15 @@ public final class IconSwitcher {
         }
         try {
             enable(pm, context, target, true);
-            if (last.length() > 0 && !last.equals(target)) enable(pm, context, last, false);
-            // the day-one aliases double as the fallback, so only the matching one stays on
-            for (String fallback : new String[]{"Day01", "Day01A"}) {
-                if (!fallback.equals(target)) enable(pm, context, fallback, false);
+            // Every alias but this one goes off. Two enabled launcher aliases are two icons on his
+            // home screen, and one of them would be showing yesterday.
+            for (String other : ALL) {
+                if (!other.equals(target) && enabled(pm, context, other)) enable(pm, context, other, false);
             }
             prefs.edit().putString(KEY_LAST, target).remove(KEY_WANTED).apply();
         } catch (Exception error) {
             try {
-                enable(pm, context, "Day01", true);
+                enable(pm, context, "Ic0_01", true);
             } catch (Exception ignored) {
                 // nothing else to do; the app stays reachable from Settings > Apps
             }
@@ -115,8 +119,23 @@ public final class IconSwitcher {
         }
     }
 
-    private static String name(int day, boolean indic) {
-        return String.format("Day%02d", day) + (indic ? "A" : "");
+    /** The alias for a weekday and a day of the month: Ic0_01 is Sunday the first. */
+    private static String name(int weekday, int day) {
+        int d = Math.max(0, Math.min(6, weekday));
+        int n = Math.max(1, Math.min(31, day));
+        return "Ic" + d + "_" + (n < 10 ? "0" + n : String.valueOf(n));
+    }
+
+    /** Every alias the package declares, so a switch can leave exactly one of them on. */
+    private static final String[] ALL = buildAll();
+
+    private static String[] buildAll() {
+        String[] names = new String[7 * 31];
+        int i = 0;
+        for (int d = 0; d < 7; d++) {
+            for (int n = 1; n <= 31; n++) names[i++] = name(d, n);
+        }
+        return names;
     }
 
     private static void enable(PackageManager pm, Context context, String alias, boolean on)

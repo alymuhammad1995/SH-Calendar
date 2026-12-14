@@ -17,5 +17,5 @@ BT=/downloads/android-build/sdk/build-tools/34.0.0
 $BT/apksigner verify "$APK" && echo "signature ok"
 COUNT=$($BT/aapt2 dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -c "E: activity-alias")
 echo "aliases in apk: $COUNT"
-test "$COUNT" -eq 60 || { echo "alias count wrong: expected 60 (30 western + 30 arabic-indic)"; exit 1; }
+test "$COUNT" -eq 217 || { echo "alias count wrong: expected 217 (7 day names x 31 days)"; exit 1; }
 echo "all checks passed"

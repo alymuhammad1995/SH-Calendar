@@ -77,7 +77,8 @@ public class ShareCardView extends View implements ShareCard.Painter {
     // ---------- the painter
 
     private Paint font(float sizePx, boolean bold) {
-        textPaint.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        textPaint.setTypeface(Fonts.of(getContext(), bold, Settings.weight(getContext()),
+                Settings.style(getContext())));
         textPaint.setTextSize(sizePx);
         textPaint.setAntiAlias(true);
         return textPaint;

@@ -1184,10 +1184,8 @@ public class SettingsActivity extends Activity {
         view.setTextColor(color);
         int weight = Settings.weight(this);
         int style = Settings.style(this);
-        Typeface base = style == 1 ? Typeface.create("sans-serif-light", Typeface.NORMAL)
-                : (style == 2 ? Typeface.SERIF : Typeface.SANS_SERIF);
-        if (weight == 1 && style != 2) base = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-        view.setTypeface(bold || weight == 2 ? Typeface.create(base, Typeface.BOLD) : base);
+        Typeface base = Fonts.of(this, false, weight, style);
+        view.setTypeface(bold || weight == 2 ? Fonts.of(this, true, weight, style) : base);
         return view;
     }
 

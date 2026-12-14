@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -89,7 +90,7 @@ public final class WidgetSupport {
             return buildWidget(context, provider);
         } catch (Throwable error) {
             RemoteViews fallback = new RemoteViews(context.getPackageName(), R.layout.widget_strip_s0);
-            fallback.setTextViewText(R.id.w_line, "التقويم الهجري");
+            fallback.setTextViewText(R.id.w_line, "SH-Calendar");
             return fallback;
         }
     }
@@ -108,7 +109,7 @@ public final class WidgetSupport {
 
         if (h == null) {
             RemoteViews empty = new RemoteViews(context.getPackageName(), layout);
-            empty.setTextViewText(R.id.w_line, ar ? "التقويم الهجري" : "Hijri Calendar");
+            empty.setTextViewText(R.id.w_line, "SH-Calendar");
             empty.setOnClickPendingIntent(R.id.w_root, tap);
             return empty;
         }
@@ -119,56 +120,69 @@ public final class WidgetSupport {
 
         if (provider == WidgetMonth.class || provider == WidgetMonthGreg.class) {
             RemoteViews month = new RemoteViews(context.getPackageName(), layout);
+            boolean gregorian = provider == WidgetMonthGreg.class;
             int monthStartReal;
             int length;
             String title;
-            if (provider == WidgetMonth.class) {
+            if (!gregorian) {
                 monthStartReal = HijriCal.toDayNumber(h[0], h[1], 1) - adjust;
                 length = HijriCal.monthLength(h[0], h[1]);
                 title = HijriCal.hijriMonthName(h[1], ar, true) + " " + h[0] + yearSuffix;
             } else {
                 int[] g = HijriCal.dayNumberToGreg(today);
                 monthStartReal = HijriCal.gregToDayNumber(g[0], g[1], 1);
-                int nextYear = g[1] == 12 ? g[0] + 1 : g[0];
-                int nextMonth = g[1] == 12 ? 1 : g[1] + 1;
-                length = HijriCal.gregToDayNumber(nextYear, nextMonth, 1) - monthStartReal;
+                length = HijriCal.gregMonthLength(g[0], g[1]);
+                // Apple's month widget prints the month in capitals; Arabic has no capitals, so it
+                // simply stays as written
                 title = HijriCal.gregMonthName(g[1], ar) + " " + g[0];
+                if (!ar) title = title.toUpperCase();
             }
             int first = Settings.firstDay(context);
             int offset = Week.offset(HijriCal.weekday(monthStartReal), first);
             boolean dark = WidgetTheme.isDark(context);
-            int titleColor = dark ? W_INK_D : W_INK_L;
+            int titleColor = dark ? Palette.MONTH_RED_DARK : Palette.MONTH_RED_LIGHT;
             int headerColor = dark ? W_INK3_D : W_INK3_L;
             int cellColor = dark ? W_INK_D : W_INK_L;
             month.setInt(R.id.w_root, "setBackgroundResource",
                     dark ? R.drawable.widget_bg_dark : R.drawable.widget_bg);
             month.setTextViewText(R.id.w_title, Numerals.apply(title));
             month.setTextColor(R.id.w_title, titleColor);
+            // the month name sits at the leading edge of the card, as it does on the phone
+            month.setInt(R.id.w_title, "setGravity",
+                    (ar ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
+            // The labels come from his language setting, never from the phone: the widget has to
+            // read like the rest of the app. The launcher lays the row out in the phone's own
+            // direction, so when the two disagree the columns are flipped here.
+            boolean hostRightToLeft = context.getResources().getConfiguration().getLayoutDirection()
+                    == View.LAYOUT_DIRECTION_RTL;
+            boolean mirrored = hostRightToLeft != ar;
             for (int i = 0; i < HEADER_IDS.length; i++) {
-                // two letters, because the month widget is two cells wide by default and a
-                // sixteen-dp column cannot hold a full weekday name
-                month.setTextViewText(HEADER_IDS[i], HijriCal.weekdayNarrow(Week.weekdayAt(first, i), ar));
-                month.setTextColor(HEADER_IDS[i], headerColor);
+                // one letter per column, the way Apple's month widget does it
+                int slot = Week.visualColumn(i, mirrored);
+                month.setTextViewText(HEADER_IDS[slot],
+                        HijriCal.weekdayInitial(Week.weekdayAt(first, i), ar));
+                month.setTextColor(HEADER_IDS[slot], headerColor);
             }
             int rowsNeeded = (offset + length + 6) / 7;
             for (int r = 0; r < ROW_IDS.length; r++) {
                 month.setViewVisibility(ROW_IDS[r], r < rowsNeeded ? View.VISIBLE : View.GONE);
             }
-            for (int i = 0; i < CELL_IDS.length; i++) {
-                int id = CELL_IDS[i];
-                int index = i - offset;
-                if (index < 0 || index >= length) {
-                    month.setTextViewText(id, "");
-                    month.setInt(id, "setBackgroundResource", 0);
-                    continue;
-                }
+            for (int id : CELL_IDS) {
+                month.setTextViewText(id, "");
+                month.setInt(id, "setBackgroundResource", 0);
+            }
+            for (int index = 0; index < length; index++) {
+                int cell = index + offset;
+                int row = cell / 7;
+                int column = Week.visualColumn(cell % 7, mirrored);
+                int id = CELL_IDS[row * 7 + column];
                 int dayNumber = monthStartReal + index;
-                int shown = provider == WidgetMonth.class ? index + 1 : HijriCal.dayNumberToGreg(dayNumber)[2];
+                int shown = gregorian ? HijriCal.dayNumberToGreg(dayNumber)[2] : index + 1;
                 month.setTextViewText(id, Numerals.apply(String.valueOf(shown)));
                 if (dayNumber == today) {
-                    month.setTextColor(id, dark ? W_ON_TEAL_D : W_ON_TEAL_L);
-                    month.setInt(id, "setBackgroundResource",
-                            dark ? R.drawable.widget_today_dark : R.drawable.widget_today);
+                    // today is a filled red circle with white in it, as on the phone
+                    month.setTextColor(id, Palette.ON_TODAY_RED);
+                    month.setInt(id, "setBackgroundResource", R.drawable.widget_today_red);
                 } else {
                     month.setTextColor(id, cellColor);
                     month.setInt(id, "setBackgroundResource", 0);

@@ -25,6 +25,17 @@ public final class Palette {
     public static final int NAME_BLUE_DARK = 0xFF8AB4F8;
 
     /**
+     * The month name on the month widget, in Apple's calendar red, kept legible on the widget's own
+     * card in both themes: 4.98:1 on the white card, 7.62:1 on the dark one. The filled circle that
+     * marks today uses the light value in both themes, because it is a shape rather than text, and
+     * white on it measures 4.98:1.
+     */
+    public static final int MONTH_RED_LIGHT = 0xFFD32F2F;
+    public static final int MONTH_RED_DARK = 0xFFFF8A80;
+    public static final int TODAY_RED = 0xFFD32F2F;
+    public static final int ON_TODAY_RED = 0xFFFFFFFF;
+
+    /**
      * The ordinary secondary text the name sits inside: the words "developed by" and the rest of
      * that line. Written here as well as in the screen's palette so the pair can be measured.
      */

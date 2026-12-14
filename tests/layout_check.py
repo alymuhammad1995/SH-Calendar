@@ -41,12 +41,41 @@ for info in (root / 'res/xml').glob('*.xml'):
             fails.append('%s points at missing layout %s' % (info.name, ref))
 
 manifest = (root / 'AndroidManifest.xml').read_text(encoding='utf-8')
-aliases = re.findall(r'android:name="\.Day(\d+)".*?android:enabled="(\w+)"', manifest, flags=re.S)
-if len(aliases) != 30:
-    fails.append('expected 30 day aliases, found %d' % len(aliases))
-enabled = [n for n, state in aliases if state == 'true']
-if enabled != ['01']:
-    fails.append('expected only Day01 enabled by default, got %s' % enabled)
+# One alias per pair of day name and day of the month: the launcher icon shows today's date, and
+# an icon cannot be redrawn at runtime, so every pair it might need exists ahead of time.
+aliases = re.findall(r'android:name="\.Ic(\d)_(\d\d)".*?android:enabled="(\w+)"', manifest, flags=re.S)
+if len(aliases) != 217:
+    fails.append('expected 217 icon aliases (7 day names x 31 days), found %d' % len(aliases))
+names = set('%s_%s' % (dow, day) for dow, day, _ in aliases)
+missing = [('%d_%02d' % (dow, day)) for dow in range(7) for day in range(1, 32)
+           if ('%d_%02d' % (dow, day)) not in names]
+if missing:
+    fails.append('missing icon aliases: %s' % ', '.join(missing[:8]))
+enabled = ['%s_%s' % (dow, day) for dow, day, state in aliases if state == 'true']
+if enabled != ['0_01']:
+    fails.append('expected only Ic0_01 enabled by default, got %s' % enabled)
+# every alias points at an icon that exists, and every icon has its two glyphs
+for dow, day, _ in aliases:
+    icon = root / ('res/drawable/ic_cal_%s_%s.xml' % (dow, day))
+    adaptive = root / ('res/drawable-anydpi-v26/ic_cal_%s_%s.xml' % (dow, day))
+    if not icon.exists() or not adaptive.exists():
+        fails.append('alias Ic%s_%s has no icon of its own' % (dow, day))
+        break
+
+# The app carries its own typeface: Inter for Latin and IBM Plex Sans Arabic for Arabic, both
+# under the SIL Open Font License, bundled rather than downloaded.
+for needed in ('inter_regular', 'inter_medium', 'inter_bold', 'inter_light',
+               'plex_ar_regular', 'plex_ar_medium', 'plex_ar_bold', 'inter', 'plex_ar'):
+    if not (root / ('res/font/%s.ttf' % needed)).exists() and not (root / ('res/font/%s.xml' % needed)).exists():
+        fails.append('missing bundled font %s' % needed)
+# the licence texts travel inside the app, as the SIL Open Font License requires
+for licence in ('font_licence_inter.txt', 'font_licence_ibm_plex.txt'):
+    if not (root / ('res/raw/%s' % licence)).exists():
+        fails.append('missing font licence %s' % licence)
+for layout in (root / 'res/layout').glob('widget_*.xml'):
+    text = layout.read_text(encoding='utf-8')
+    if '@font/plex_ar' not in text and 'fontFamily="serif"' not in text:
+        fails.append('%s does not use the bundled font' % layout.name)
 
 print('layout and manifest checks: %d problem(s)' % len(fails))
 for f in fails:

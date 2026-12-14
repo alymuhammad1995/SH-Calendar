@@ -75,11 +75,13 @@ public class MainActivity extends Activity {
     private int style;
     private int adjust;
     private int todayReal;
+    /** The Gregorian month on screen. Gregorian leads the month view; the Hijri month follows it. */
     private int viewYear;
     private int viewMonth;
     private int selectedReal;
 
     private TextView monthTitle;
+    private TextView monthSub;
     private LinearLayout weekHeader;
     private LinearLayout gridBox;
     private TextView selectedInfo;
@@ -197,8 +199,9 @@ public class MainActivity extends Activity {
             todayReal = HijriCal.toDayNumber(1448, 7, 4);
             h = HijriCal.fromDayNumber(todayReal);
         }
-        viewYear = h[0];
-        viewMonth = h[1];
+        int[] g = HijriCal.dayNumberToGreg(todayReal);
+        viewYear = g[0];
+        viewMonth = g[1];
         selectedReal = todayReal;
 
         widthDp = getResources().getConfiguration().screenWidthDp;
@@ -297,8 +300,8 @@ public class MainActivity extends Activity {
      * other months.
      */
     private void ensureMonthWindow() {
-        int monthStart = HijriCal.toDayNumber(viewYear, viewMonth, 1) - adjust;
-        int length = HijriCal.monthLength(viewYear, viewMonth);
+        int monthStart = HijriCal.gregToDayNumber(viewYear, viewMonth, 1);
+        int length = HijriCal.gregMonthLength(viewYear, viewMonth);
         int from = Math.min(monthStart, todayReal) - 45;
         int to = Math.max(monthStart + length, todayReal) + 45;
         if (CalendarCache.covers(monthStart, monthStart + length)) return;
@@ -318,7 +321,7 @@ public class MainActivity extends Activity {
         box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         box.setBackgroundColor(BG);
         box.setPadding(dp(24), dp(44), dp(24), dp(24));
-        box.addView(text("التقويم الهجري", 22, INK, true));
+        box.addView(text("SH-Calendar", 22, INK, true));
         TextView info = text("حصلت مشكلة في عرض الشاشة. جرّب تفتحها تاني.", 14, INK2, false);
         info.setPadding(0, dp(10), 0, dp(6));
         box.addView(info);
@@ -346,7 +349,7 @@ public class MainActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(text(t("التقويم الهجري", "Hijri Calendar"), 26, INK, true));
+        titles.addView(text("SH-Calendar", 26, INK, true));
         TextView sub = text(t("تقويم أم القرى", "Umm al-Qura calendar"), 12, INK2, false);
         sub.setPadding(0, dp(2), 0, 0);
         titles.addView(sub);
@@ -439,8 +442,8 @@ public class MainActivity extends Activity {
     private void loadEvents() {
         daysWithEvents = new HashSet<Integer>();
         if (!Settings.showEvents(this) || !HijriCalendarSync.hasRead(this)) return;
-        int monthStart = HijriCal.toDayNumber(viewYear, viewMonth, 1) - adjust;
-        int length = HijriCal.monthLength(viewYear, viewMonth);
+        int monthStart = HijriCal.gregToDayNumber(viewYear, viewMonth, 1);
+        int length = HijriCal.gregMonthLength(viewYear, viewMonth);
         daysWithEvents = CalendarCache.daysIn(monthStart, monthStart + length);
         ensureMonthWindow();
     }
@@ -450,7 +453,11 @@ public class MainActivity extends Activity {
 
         monthTitle = text("", 22, INK, true);
         monthTitle.setGravity(Gravity.CENTER);
-        monthTitle.setPadding(0, 0, 0, dp(10));
+        monthTitle.setPadding(0, 0, 0, dp(2));
+        // the Hijri line under the Gregorian month, the second half of the swap
+        monthSub = text("", 12, INK2, false);
+        monthSub.setGravity(Gravity.CENTER);
+        monthSub.setPadding(0, 0, 0, dp(10));
 
         LinearLayout nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
@@ -498,6 +505,7 @@ public class MainActivity extends Activity {
         selectedInfo.setPadding(0, dp(10), 0, 0);
 
         card.addView(monthTitle);
+        card.addView(monthSub);
         card.addView(nav);
         card.addView(weekRow);
         card.addView(gridBox);
@@ -775,11 +783,11 @@ public class MainActivity extends Activity {
             return;
         }
         int target = selectedReal + delta;
-        int[] h = HijriCal.fromDayNumber(target + adjust);
-        if (h == null) return;
+        int[] g = HijriCal.dayNumberToGreg(target);
+        if (g == null || HijriCal.fromDayNumber(target + adjust) == null) return;
         selectedReal = target;
-        viewYear = h[0];
-        viewMonth = h[1];
+        viewYear = g[0];
+        viewMonth = g[1];
         renderMonth();
     }
 
@@ -788,7 +796,8 @@ public class MainActivity extends Activity {
         int y = viewYear;
         if (m < 1) { m = 12; y--; }
         if (m > 12) { m = 1; y++; }
-        if (!HijriCal.inRange(y)) return;
+        // the table has a first and a last day, so a month outside it has nothing to show
+        if (HijriCal.fromDayNumber(HijriCal.gregToDayNumber(y, m, 1)) == null) return;
         viewYear = y;
         viewMonth = m;
         renderMonth();
@@ -797,8 +806,9 @@ public class MainActivity extends Activity {
     private void goToday() {
         int[] h = HijriCal.fromDayNumber(todayReal + adjust);
         if (h == null) return;
-        viewYear = h[0];
-        viewMonth = h[1];
+        int[] g = HijriCal.dayNumberToGreg(todayReal);
+        viewYear = g[0];
+        viewMonth = g[1];
         selectedReal = todayReal;
         renderMonth();
     }
@@ -806,12 +816,15 @@ public class MainActivity extends Activity {
     private void renderMonth() {
         try {
         loadEvents();
-        int monthStartReal = HijriCal.toDayNumber(viewYear, viewMonth, 1) - adjust;
-        int length = HijriCal.monthLength(viewYear, viewMonth);
+        int monthStartReal = HijriCal.gregToDayNumber(viewYear, viewMonth, 1);
+        int length = HijriCal.gregMonthLength(viewYear, viewMonth);
         // the blank cells before the first of the month depend on where his week starts
         int offset = Week.offset(HijriCal.weekday(monthStartReal), Settings.firstDay(this));
 
-        monthTitle.setText(Numerals.apply(HijriCal.hijriMonthName(viewMonth, ar) + " " + viewYear + t(" هـ", " AH")));
+        // Gregorian leads now: the month he is looking at is the Gregorian one, and the Hijri
+        // months it runs through are the line under it, because a Gregorian month can straddle two.
+        monthTitle.setText(Numerals.apply(HijriCal.gregMonthName(viewMonth, ar) + " " + viewYear));
+        if (monthSub != null) monthSub.setText(hijriSpan(monthStartReal, length));
 
         if (weekHeader != null) {
             weekHeader.setVisibility(viewMode == 0 ? View.VISIBLE : View.GONE);
@@ -835,7 +848,7 @@ public class MainActivity extends Activity {
                 if (index < offset || index - offset >= length) {
                     line.addView(new View(this), weightParams(1, dp(Layouts.monthCellHeightDp(widthDp))));
                 } else {
-                    line.addView(cell(realDay, index - offset + 1),
+                    line.addView(cell(realDay),
                             weightParams(1, dp(Layouts.monthCellHeightDp(widthDp))));
                 }
                 index++;
@@ -846,11 +859,11 @@ public class MainActivity extends Activity {
 
         int[] g = HijriCal.dayNumberToGreg(selectedReal);
         int[] sh = HijriCal.fromDayNumber(selectedReal + adjust);
-        if (sh == null) {
+        if (sh == null || g == null) {
             selectedInfo.setText("");
         } else {
             selectedInfo.setText(HijriCal.weekdayName(selectedReal, ar) + " "
-                    + HijriCal.formatHijri(sh, ar) + Phrases.mid(ar) + HijriCal.formatGreg(g, ar));
+                    + HijriCal.formatGreg(g, ar) + Phrases.mid(ar) + HijriCal.formatHijri(sh, ar));
         }
         } catch (Throwable error) {
             if (monthTitle != null) monthTitle.setText("تعذر عرض الشهر");
@@ -858,20 +871,36 @@ public class MainActivity extends Activity {
         }
     }
 
-    private View cell(final int realDay, int hijriDay) {
+    /** The Hijri month, or the two it runs through when a Gregorian month straddles a new one. */
+    private String hijriSpan(int monthStartReal, int length) {
+        int[] first = HijriCal.fromDayNumber(monthStartReal + adjust);
+        int[] last = HijriCal.fromDayNumber(monthStartReal + length - 1 + adjust);
+        if (first == null) return "";
+        String suffix = ar ? " هـ" : " AH";
+        if (last == null || last[1] == first[1]) {
+            return Numerals.apply(HijriCal.hijriMonthName(first[1], ar) + " " + first[0] + suffix);
+        }
+        // Arabic joins two month names with و on the word itself, English with a slash
+        return Numerals.apply(HijriCal.hijriMonthName(first[1], ar) + (ar ? " و" : " / ")
+                + HijriCal.hijriMonthName(last[1], ar) + " " + first[0] + suffix);
+    }
+
+    private View cell(final int realDay) {
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
         cell.setGravity(Gravity.CENTER);
         boolean isToday = realDay == todayReal;
         boolean isSelected = realDay == selectedReal;
         int[] g = HijriCal.dayNumberToGreg(realDay);
-        // The numeral sits alone inside the circle; the Gregorian day lives under it, outside the
-        // circle, so the digit never runs into the circle's edge. Both stay centred on the same
-        // axis, so today, the selected day and every other day line up with each other.
+        int[] h = HijriCal.fromDayNumber(realDay + adjust);
+        // Gregorian is the number in the cell now, and the Hijri day is the small line under it.
+        // The numeral sits alone inside the circle; the small line lives outside the circle, so the
+        // digit never runs into the circle's edge. Both stay centred on the same axis, so today,
+        // the selected day and every other day line up with each other.
         // The numeral and the circle are one view. A TextView that draws its own oval centres
         // the digit itself, so there is no inner box that can sit left of centre. Every cell,
         // today or not, gets the same 36dp box, so today's circle never shifts its cell.
-        TextView big = text(Numerals.apply(String.valueOf(hijriDay)), isToday ? 16 : 15,
+        TextView big = text(Numerals.apply(String.valueOf(g == null ? "" : g[2])), isToday ? 16 : 15,
                 isToday ? (darkNow ? 0xFF0E1A16 : Color.WHITE) : INK, true);
         big.setGravity(Gravity.CENTER);
         big.setIncludeFontPadding(false);
@@ -884,9 +913,9 @@ public class MainActivity extends Activity {
         }
         cell.addView(big, new LinearLayout.LayoutParams(dp(36), dp(36)));
 
-        String gregLabel = Numerals.apply(String.valueOf(g[2]));
-        if (daysWithEvents.contains(realDay)) gregLabel = gregLabel + " " + Phrases.sep(ar);
-        TextView small = text(gregLabel, 10, INK3, false);
+        String hijriLabel = h == null ? "" : Numerals.apply(String.valueOf(h[2]));
+        if (daysWithEvents.contains(realDay)) hijriLabel = hijriLabel + " " + Phrases.sep(ar);
+        TextView small = text(hijriLabel, 10, INK3, false);
         small.setGravity(Gravity.CENTER);
         small.setIncludeFontPadding(false);
         // His own occasion used to be a bullet appended to the number, and in Arabic that bullet
@@ -1402,10 +1431,11 @@ public class MainActivity extends Activity {
             if (day <= 0) return;
             int[] h = HijriCal.fromDayNumber(day + adjust);
             if (h == null) return;
-            if (HijriCal.dayNumberToGreg(day) == null) return;
+            int[] g = HijriCal.dayNumberToGreg(day);
+            if (g == null) return;
             selectedReal = day;
-            viewYear = h[0];
-            viewMonth = h[1];
+            viewYear = g[0];
+            viewMonth = g[1];
         } catch (Throwable error) {
             Diag.record(this, "opening the day a reminder pointed at", error);
         }
@@ -1780,8 +1810,8 @@ public class MainActivity extends Activity {
                     for (int i = 0; i < kindButtons.length; i++) {
                         boolean on = kindValues[i].equals(kind[0]);
                         kindButtons[i].setTextColor(on ? onTealText() : INK);
-                        kindButtons[i].setTypeface(android.graphics.Typeface.DEFAULT,
-                                on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+                        kindButtons[i].setTypeface(Fonts.of(MainActivity.this, on,
+                                Settings.weight(MainActivity.this), style));
                         kindButtons[i].setBackground(round(on ? TEAL : FIELD, 10, 0, 0));
                     }
                 }
@@ -2077,8 +2107,8 @@ public class MainActivity extends Activity {
         gTab.setTextColor(hijri ? INK : onTealText());
         hTab.setBackground(round(hijri ? TEAL : FIELD, 10, 0, 0));
         gTab.setBackground(round(hijri ? FIELD : TEAL, 10, 0, 0));
-        hTab.setTypeface(Typeface.DEFAULT, hijri ? Typeface.BOLD : Typeface.NORMAL);
-        gTab.setTypeface(Typeface.DEFAULT, hijri ? Typeface.NORMAL : Typeface.BOLD);
+        hTab.setTypeface(Fonts.of(this, hijri, Settings.weight(this), style));
+        gTab.setTypeface(Fonts.of(this, !hijri, Settings.weight(this), style));
     }
 
     /** A text field that matches the rest of the app instead of the platform's own box. */
@@ -2921,9 +2951,9 @@ public class MainActivity extends Activity {
     private void setDirection(boolean toGregorian) {
         hijriToGreg = toGregorian;
         tabHijri.setTextColor(toGregorian ? TEAL_TEXT : INK2);
-        tabHijri.setTypeface(Typeface.DEFAULT, toGregorian ? Typeface.BOLD : Typeface.NORMAL);
+        tabHijri.setTypeface(Fonts.of(this, toGregorian, Settings.weight(this), style));
         tabGreg.setTextColor(toGregorian ? INK2 : TEAL_TEXT);
-        tabGreg.setTypeface(Typeface.DEFAULT, toGregorian ? Typeface.NORMAL : Typeface.BOLD);
+        tabGreg.setTypeface(Fonts.of(this, !toGregorian, Settings.weight(this), style));
         fillInputsFromToday();
         updateConverter();
     }
@@ -3133,10 +3163,7 @@ public class MainActivity extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, Layouts.scaled(sizeSp, widthDp));
         t.setTextColor(color);
         int weight = Settings.weight(this);
-        Typeface base = style == 1 ? Typeface.create("sans-serif-light", Typeface.NORMAL)
-                : (style == 2 ? Typeface.SERIF : Typeface.SANS_SERIF);
-        if (weight == 1 && style != 2) base = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-        t.setTypeface(bold || weight == 2 ? Typeface.create(base, Typeface.BOLD) : base);
+        t.setTypeface(Fonts.of(this, bold, weight, style));
         t.setTextDirection(ar ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         return t;
     }
