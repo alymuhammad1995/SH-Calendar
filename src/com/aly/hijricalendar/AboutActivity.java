@@ -1,0 +1,264 @@
+package com.aly.hijricalendar;
+
+import android.app.Activity;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/**
+ * The about screen: the app's name, its version as the package reports it, and who made it.
+ * Same palette and the same section shape as the settings screen it is opened from.
+ */
+public class AboutActivity extends Activity {
+
+    private int BG, CARD, INK, INK2, INK3, TEAL, TEAL_WASH;
+    private boolean ar;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        Numerals.setArabicIndic(Settings.arabicIndic(this));
+        try {
+            build();
+        } catch (Throwable error) {
+            TextView message = new TextView(this);
+            message.setText("حصلت مشكلة في فتح الشاشة. جرّب تفتحها تاني.");
+            message.setPadding(dp(24), dp(40), dp(24), dp(24));
+            setContentView(message);
+        }
+    }
+
+    private void palette() {
+        if (WidgetTheme.isDark(this)) {
+            BG = 0xFF14100F; CARD = 0xFF1E1918; INK = 0xFFFCFAF9; INK2 = 0xFFCFC7C3; INK3 = 0xFFB0A7A3;
+            TEAL = 0xFF7FC0AE; TEAL_WASH = 0xFF22302C;
+        } else {
+            BG = 0xFFF7F4F2; CARD = 0xFFFFFFFF; INK = 0xFF17120F; INK2 = 0xFF4A4441; INK3 = 0xFF635C59;
+            TEAL = 0xFF2F7D6C; TEAL_WASH = 0xFFEAF2EF;
+        }
+    }
+
+    private void build() {
+        palette();
+        ar = Settings.isArabic(this);
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(BG);
+        page.setLayoutDirection(ar ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        page.setPadding(dp(16), dp(20), dp(16), dp(28));
+
+        page.addView(header());
+        page.addView(appCard());
+        page.addView(factsCard());
+        page.addView(diagnosticsCard());
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(BG);
+        scroll.addView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(scroll);
+    }
+
+    private View header() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, 0, 0, dp(16));
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_set_info);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(26), dp(26)));
+
+        TextView title = text(t("عن التطبيق", "About"), 22, INK, true);
+        title.setPadding(dp(10), 0, 0, 0);
+        row.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView back = text(t("تم", "Done"), 13, TEAL, true);
+        back.setPadding(dp(12), dp(8), dp(12), dp(8));
+        back.setBackground(round(TEAL_WASH, 10, 0, 0));
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { finish(); }
+        });
+        row.addView(back);
+        return row;
+    }
+
+    /** The name, the version and the developer, centred under the launcher icon. */
+    private View appCard() {
+        LinearLayout card = card();
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.mipmap.ic_launcher);
+        LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(64), dp(64));
+        markParams.setMargins(0, dp(4), 0, dp(10));
+        card.addView(mark, markParams);
+
+        TextView name = text(t("التقويم الهجري", "Hijri Calendar"), 20, INK, true);
+        name.setGravity(Gravity.CENTER);
+        card.addView(name);
+
+        TextView sub = text(t("تقويم أم القرى", "Umm al-Qura calendar"), 12, INK2, false);
+        sub.setGravity(Gravity.CENTER);
+        sub.setPadding(0, dp(2), 0, dp(12));
+        card.addView(sub);
+
+        // Both numbers come from the package, never from a typed string: the name is what he
+        // reads and the code is what actually tells two builds apart on the phone.
+        String code = Numerals.apply(versionCode());
+        String shown = Numerals.apply(versionName());
+        TextView version = text(t("الإصدار ", "Version ") + shown
+                + (code.length() > 0 ? " (" + code + ")" : ""), 13, INK, false);
+        version.setGravity(Gravity.CENTER);
+        version.setPadding(dp(12), dp(6), dp(12), dp(6));
+        version.setBackground(round(TEAL_WASH, 10, 0, 0));
+        card.addView(version);
+
+        TextView by = text(t("مطور بواسطة Aly Shoughi", "Developed by Aly Shoughi"), 14, INK, false);
+        by.setGravity(Gravity.CENTER);
+        by.setPadding(0, dp(14), 0, dp(2));
+        card.addView(by);
+        return card;
+    }
+
+    private View factsCard() {
+        LinearLayout card = card();
+        card.addView(line(t("التقويم", "Calendar"), t("أم القرى، من " + Numerals.apply("1400") + " إلى " + Numerals.apply("1500") + " هـ",
+                "Umm al-Qura, 1400 to 1500 AH")));
+        card.addView(line(t("البيانات", "Data"), t("كل الحساب على التليفون، من غير إنترنت",
+                "Everything is calculated on the phone, no internet")));
+        card.addView(line(t("مناسباتك", "Your occasions"), t("محفوظة في تقويم مناسباتي في حسابك",
+                "Kept in the My occasions calendar in your account")));
+        return card;
+    }
+
+    /** The way into the last errors, so a broken screen can be described instead of guessed at. */
+    private View diagnosticsCard() {
+        LinearLayout card = card();
+        int count = Diag.all(this).size();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(2), 0, dp(2));
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_set_warning);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
+
+        LinearLayout names = new LinearLayout(this);
+        names.setOrientation(LinearLayout.VERTICAL);
+        names.setPadding(dp(10), 0, dp(10), 0);
+        names.addView(text(t("آخر الأخطاء", "Recent errors"), 14, INK, false));
+        names.addView(text(count == 0
+                        ? t("مفيش أخطاء محفوظة", "No errors stored")
+                        : t("محفوظ " + Numerals.apply(count) + " خطأ", count + " stored"),
+                11, INK3, false));
+        row.addView(names, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView open = text(t("اعرض", "Open"), 12, TEAL, true);
+        open.setPadding(dp(10), dp(6), dp(10), dp(6));
+        open.setBackground(round(TEAL_WASH, 9, 0, 0));
+        row.addView(open);
+        row.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivity(new android.content.Intent(AboutActivity.this, DiagnosticsActivity.class));
+            }
+        });
+        card.addView(row);
+        return card;
+    }
+
+    private View line(String label, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(6), 0, dp(6));
+        row.addView(text(label, 12, INK3, false),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(text(value, 12, INK2, false));
+        return row;
+    }
+
+    /** The version the package reports, so it can never drift from the build. */
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Throwable error) {
+            return "";
+        }
+    }
+
+    /** The version code the package reports, which is what tells two installs apart. */
+    private String versionCode() {
+        try {
+            return String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).versionCode);
+        } catch (Throwable error) {
+            return "";
+        }
+    }
+
+    private LinearLayout card() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(round(CARD, 18, 0, 0));
+        box.setPadding(dp(16), dp(14), dp(16), dp(14));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMargins(0, 0, 0, dp(12));
+        box.setLayoutParams(params);
+        return box;
+    }
+
+    private TextView text(String value, int sizeSp, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        view.setTextColor(color);
+        int weight = Settings.weight(this);
+        int style = Settings.style(this);
+        Typeface base = style == 1 ? Typeface.create("sans-serif-light", Typeface.NORMAL)
+                : (style == 2 ? Typeface.SERIF : Typeface.SANS_SERIF);
+        if (weight == 1 && style != 2) base = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        view.setTypeface(bold || weight == 2 ? Typeface.create(base, Typeface.BOLD) : base);
+        return view;
+    }
+
+    private GradientDrawable round(int color, int radiusDp, int strokeColor, int strokeDp) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.RECTANGLE);
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radiusDp));
+        if (strokeDp > 0) drawable.setStroke(dp(strokeDp), strokeColor);
+        return drawable;
+    }
+
+    private int dp(int value) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
+                getResources().getDisplayMetrics()));
+    }
+
+    private String t(String arabic, String english) {
+        return Settings.isArabic(this) ? arabic : english;
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        IconSwitcher.screenStarted();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        IconSwitcher.screenStopped(this);
+    }
+}

@@ -1,0 +1,178 @@
+package com.aly.hijricalendar;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+
+/**
+ * Keeps one exact alarm set for the next day that has a reminder on it, and re-arms after it
+ * fires. One alarm per reminder day is enough because every reminder on a day goes at the same
+ * hour, and the receiver posts all of that day's reminders when it wakes.
+ *
+ * Called whenever anything that could change the answer changes: an occasion added, edited or
+ * deleted, the lead time or the hour changed, a sync pulled something in, the app opened, or the
+ * phone rebooted, changed time zone or changed its date.
+ */
+public final class ReminderScheduler {
+
+    static final int REQUEST = 7100;
+    private static final int HORIZON_DAYS = 40;
+    private static final long DAY_MS = 86400000L;
+
+    private ReminderScheduler() {}
+
+    /** Everything worth reminding about, as real day numbers. */
+    public static List<Reminders.Target> targets(Context context, int todayReal) {
+        List<Reminders.Target> out = new ArrayList<Reminders.Target>();
+        int adjust = Settings.adjust(context);
+        try {
+            for (Occasions.Event event : Occasions.upcoming(todayReal, adjust, Settings.country(context), 40)) {
+                if (event.dayNumber < todayReal) continue;
+                // the same rule as the row: only the religious occasions read Hijri
+                out.add(new Reminders.Target("occ-" + event.kind + "-" + event.dayNumber, event.dayNumber,
+                        event.name(true), event.name(false), -1, DisplayDate.showsHijri(event)));
+            }
+        } catch (Throwable error) {
+            Diag.record(context, "reading the occasion list", error);
+        }
+        try {
+            for (PersonalEntries.Entry entry : PersonalStore.all(context)) {
+                int real = PersonalEntries.nextOccurrence(entry, todayReal, adjust);
+                if (real < 0) continue;
+                // his own occasions read Gregorian, whatever calendar they were saved in
+                out.add(new Reminders.Target("mine-" + entry.id, real, entry.name, entry.name,
+                        Settings.occasionLead(context, entry.id), DisplayDate.showsHijri(entry)));
+            }
+        } catch (Throwable error) {
+            Diag.record(context, "reading your occasions", error);
+        }
+        try {
+            if (Settings.showEvents(context) && HijriCalendarSync.hasRead(context)) {
+                long now = System.currentTimeMillis();
+                long[] ours = {HijriCalendarSync.ownCalendarId(context, false), OccasionSync.ownCalendarId(context, false)};
+                int added = 0;
+                for (CalendarReader.Event event : CalendarReader.between(context, now, now + HORIZON_DAYS * DAY_MS)) {
+                    if (added >= 60) break;
+                    boolean mine = false;
+                    for (long id : ours) if (id >= 0 && id == event.calendarId) mine = true;
+                    if (mine) continue;
+                    int real = localDay(event.startMillis);
+                    if (real < todayReal) continue;
+                    String title = event.title == null ? "" : event.title.trim();
+                    if (title.length() == 0) continue;
+                    // an event in his calendar is a wall-clock date, so Gregorian leads
+                    out.add(new Reminders.Target("ev-" + event.startMillis + "-" + title.hashCode(), real,
+                            title, title, -1, false));
+                    added++;
+                }
+            }
+        } catch (Throwable error) {
+            Diag.record(context, "reading your calendar events", error);
+        }
+        return out;
+    }
+
+    /** The real day number a wall-clock millisecond falls on, in the phone's own zone. */
+    static int localDay(long millis) {
+        Calendar moment = Calendar.getInstance();
+        moment.setTimeInMillis(millis);
+        return HijriCal.gregToDayNumber(moment.get(Calendar.YEAR), moment.get(Calendar.MONTH) + 1,
+                moment.get(Calendar.DAY_OF_MONTH));
+    }
+
+    /** The wall-clock millisecond of a given hour on a given real day, in the phone's own zone. */
+    static long atLocal(int realDay, int hour, int minute) {
+        int[] g = HijriCal.dayNumberToGreg(realDay);
+        if (g == null) return -1;
+        Calendar moment = Calendar.getInstance();
+        moment.set(g[0], g[1] - 1, g[2], hour, minute, 0);
+        moment.set(Calendar.MILLISECOND, 0);
+        return moment.getTimeInMillis();
+    }
+
+    /**
+     * Re-arms the single next reminder. Safe to call as often as you like, from any thread: the
+     * work is queued because it reads the calendar provider, and a keyed job means a burst of
+     * calls only re-arms once.
+     */
+    public static void reschedule(final Context context) {
+        Work.submit("reminders", new Work.Job() {
+            public void run() {
+                rescheduleNow(context);
+            }
+        }, null);
+    }
+
+    /**
+     * The same work, run where it stands. Receivers call this: they are already off the UI
+     * thread, and a broadcast that returns before its work is done can have its process taken
+     * away underneath it, which is exactly how a reminder stops firing.
+     */
+    static void rescheduleNow(Context context) {
+        try {
+            AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (alarms == null) return;
+            PendingIntent pending = pending(context);
+            alarms.cancel(pending);
+
+            if (!Settings.remindersOn(context)) return;
+            Notifications.ensureChannel(context);
+
+            int today = Settings.todayReal();
+            List<Reminders.Item> due = Reminders.due(targets(context, today), Settings.reminderLead(context),
+                    today, today + HORIZON_DAYS);
+            long now = System.currentTimeMillis();
+            int chosenDay = Integer.MIN_VALUE;
+            for (Reminders.Item item : due) {
+                long moment = atLocal(item.remindDay, Settings.reminderHour(context), Settings.reminderMinute(context));
+                if (moment > now) {
+                    chosenDay = item.remindDay;
+                    break;
+                }
+            }
+            if (chosenDay == Integer.MIN_VALUE) return;
+            long moment = atLocal(chosenDay, Settings.reminderHour(context), Settings.reminderMinute(context));
+            if (moment <= 0) return;
+
+            Intent intent = new Intent(context, ReminderReceiver.class);
+            intent.setAction(ReminderReceiver.ACTION);
+            intent.putExtra("remindDay", chosenDay);
+            PendingIntent fire = PendingIntent.getBroadcast(context, REQUEST, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            boolean canBeExact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms();
+            if (Build.VERSION.SDK_INT >= 23 && canBeExact) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, moment, fire);
+            } else {
+                alarms.set(AlarmManager.RTC_WAKEUP, moment, fire);
+            }
+        } catch (Throwable error) {
+            Diag.record(context, "setting the next reminder", error);
+        }
+    }
+
+    private static PendingIntent pending(Context context) {
+        Intent intent = new Intent(context, ReminderReceiver.class);
+        intent.setAction(ReminderReceiver.ACTION);
+        return PendingIntent.getBroadcast(context, REQUEST, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Posts every reminder that belongs to one day. Called from the receiver. */
+    static void fireDay(Context context, int remindDay) {
+        try {
+            int today = Settings.todayReal();
+            for (Reminders.Item item : Reminders.due(targets(context, today), Settings.reminderLead(context),
+                    remindDay, remindDay + 1)) {
+                Notifications.show(context, item);
+            }
+        } catch (Throwable error) {
+            Diag.record(context, "showing a reminder", error);
+        }
+    }
+}

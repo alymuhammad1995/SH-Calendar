@@ -1,0 +1,19 @@
+# build output
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.log
+
+# signing material never belongs in the repository
+keys/
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# local tool configuration
+local.properties
+.gradle/

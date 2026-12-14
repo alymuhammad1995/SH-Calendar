@@ -1,0 +1,134 @@
+package com.aly.hijricalendar;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+
+/**
+ * The reminder notification and the channel it lives in. The channel is the user's switch:
+ * silencing or lowering it in Android settings silences the app, without touching the app.
+ */
+public final class Notifications {
+
+    public static final String CHANNEL = "reminders";
+    public static final String BACKUP_CHANNEL = "backup";
+    private static final int BACKUP_ID = 4501;
+    private static final int ID_BASE = 4000;
+
+    private Notifications() {}
+
+    public static void ensureChannel(Context context) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        if (manager.getNotificationChannel(CHANNEL) != null) return;
+        boolean ar = Settings.isArabic(context);
+        NotificationChannel channel = new NotificationChannel(CHANNEL,
+                ar ? "تنبيهات المناسبات" : "Occasion reminders", NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setDescription(ar ? "تنبيه قبل المناسبة وقبل مواعيدك"
+                : "A reminder before an occasion and before your own events");
+        channel.enableVibration(true);
+        manager.createNotificationChannel(channel);
+    }
+
+    public static void ensureBackupChannel(Context context) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        if (manager.getNotificationChannel(BACKUP_CHANNEL) != null) return;
+        boolean ar = Settings.isArabic(context);
+        NotificationChannel channel = new NotificationChannel(BACKUP_CHANNEL,
+                ar ? "النسخة الاحتياطية" : "Backup", NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setDescription(ar ? "لما النسخة على الحساب تقف ومحتاجة تسجيل دخول تاني"
+                : "When the copy on the account stops and needs signing in again");
+        manager.createNotificationChannel(channel);
+    }
+
+    /**
+     * One notification, replaced rather than stacked, for a backup that stopped. A backup that
+     * stops silently is the failure this whole path exists to prevent, so it says so where he
+     * will see it even if he never opens the app.
+     */
+    public static void backupStopped(Context context, String title) {
+        try {
+            ensureBackupChannel(context);
+            if (!allowed(context)) return;
+            boolean ar = Settings.isArabic(context);
+            Intent open = new Intent(context, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent tap = PendingIntent.getActivity(context, BACKUP_ID, open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(context, BACKUP_CHANNEL)
+                    : new Notification.Builder(context);
+            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+                    .setContentTitle(title == null || title.length() == 0
+                            ? (ar ? "النسخة الاحتياطية وقفت" : "The backup stopped") : title)
+                    .setContentText(ar ? "افتح الإعدادات ووصّل الحساب تاني عشان النسخة ترجع."
+                            : "Open settings and connect the account again so the copy resumes.")
+                    .setStyle(new Notification.BigTextStyle().bigText(ar
+                            ? "افتح الإعدادات ووصّل الحساب تاني عشان النسخة ترجع."
+                            : "Open settings and connect the account again so the copy resumes."))
+                    .setOnlyAlertOnce(true)
+                    .setAutoCancel(true)
+                    .setContentIntent(tap);
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null) manager.notify(BACKUP_ID, builder.build());
+        } catch (Throwable error) {
+            Diag.record(context, "saying the backup stopped", error);
+        }
+    }
+
+    /** Whether the phone will actually show the app's notifications right now. */
+    public static boolean allowed(Context context) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        }
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        return manager == null || manager.areNotificationsEnabled();
+    }
+
+    /** Posts one reminder. Tapping it opens that day in the app. */
+    public static void show(Context context, Reminders.Item item) {
+        try {
+            ensureChannel(context);
+            if (!allowed(context)) return;
+            boolean ar = Settings.isArabic(context);
+            String name = ar ? item.nameAr : item.nameEn;
+            String when = Reminders.when(item.remindDay, item.realDay, ar);
+            int[] h = HijriCal.fromDayNumber(item.realDay + Settings.adjust(context));
+            int[] g = HijriCal.dayNumberToGreg(item.realDay);
+            // one date, the same rule the row uses: religious occasions read Hijri, everything
+            // else reads Gregorian
+            String date = "";
+            if (h != null && g != null) {
+                date = item.hijri ? HijriCal.formatHijri(h, ar) : HijriCal.formatGreg(g, ar);
+            }
+
+            Intent open = new Intent(context, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            open.putExtra("day", item.realDay);
+            PendingIntent tap = PendingIntent.getActivity(context, Reminders.notificationId(item), open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(context, CHANNEL)
+                    : new Notification.Builder(context);
+            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+                    .setContentTitle(name)
+                    .setContentText(Phrases.join(ar, when, date))
+                    .setStyle(new Notification.BigTextStyle().bigText(Phrases.join(ar, when, date)))
+                    .setAutoCancel(true)
+                    .setContentIntent(tap);
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null) manager.notify(ID_BASE + (Reminders.notificationId(item) & 0xFFFF), builder.build());
+        } catch (Throwable error) {
+            Diag.record(context, "posting a reminder", error);
+        }
+    }
+}

@@ -1,0 +1,21 @@
+#!/bin/bash
+set -e
+export JAVA_HOME=/downloads/android-build/tools/jdk-17.0.21.1+2
+export PATH="$JAVA_HOME/bin:$PATH"
+cd /downloads/android-app
+rm -rf /tmp/tests-out && mkdir -p /tmp/tests-out
+echo "== date engine tests =="
+javac -encoding UTF-8 -d /tmp/tests-out src/com/aly/hijricalendar/HijriCal.java src/com/aly/hijricalendar/Occasions.java src/com/aly/hijricalendar/CountryTable.java src/com/aly/hijricalendar/CountryOccasions.java src/com/aly/hijricalendar/SyncPlan.java src/com/aly/hijricalendar/PersonalEntries.java src/com/aly/hijricalendar/OccasionKind.java src/com/aly/hijricalendar/OccasionMarker.java src/com/aly/hijricalendar/Numerals.java src/com/aly/hijricalendar/RecreateGate.java src/com/aly/hijricalendar/CalendarChoices.java src/com/aly/hijricalendar/AccountChoice.java src/com/aly/hijricalendar/Phrases.java src/com/aly/hijricalendar/OwnedLog.java src/com/aly/hijricalendar/SyncTruth.java src/com/aly/hijricalendar/CloudCodec.java src/com/aly/hijricalendar/CloudMerge.java src/com/aly/hijricalendar/EventDraft.java src/com/aly/hijricalendar/SearchIndex.java src/com/aly/hijricalendar/Reminders.java src/com/aly/hijricalendar/DateFields.java src/com/aly/hijricalendar/DisplayDate.java src/com/aly/hijricalendar/Greetings.java tests/TestSuite.java
+java -cp /tmp/tests-out TestSuite
+echo "== layout and manifest checks =="
+python3 tests/layout_check.py
+echo "== form checks =="
+python3 tests/form_check.py
+echo "== apk checks =="
+APK=${1:-/downloads/HijriCalendar-1.4.apk}
+BT=/downloads/android-build/sdk/build-tools/34.0.0
+$BT/apksigner verify "$APK" && echo "signature ok"
+COUNT=$($BT/aapt2 dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -c "E: activity-alias")
+echo "aliases in apk: $COUNT"
+test "$COUNT" -eq 60 || { echo "alias count wrong: expected 60 (30 western + 30 arabic-indic)"; exit 1; }
+echo "all checks passed"

@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Source-shape checks for the occasion form.
+
+These are not pixel checks and they do not prove the screen looks right: the form is built in
+code, so nothing here can render it. What they do catch is the exact shape of the two bugs that
+shipped: a hand-picked teal label on a teal fill, and a dialog that is not allowed to scroll so
+its children get squeezed over each other.
+"""
+import re
+import sys
+
+ROOT = "src/com/aly/hijricalendar/"
+problems = []
+
+
+def read(name):
+    with open(ROOT + name, encoding="utf-8") as handle:
+        return handle.read()
+
+
+main = read("MainActivity.java")
+
+# 1. text on the solid teal must come from the contrast helper, never a hand-picked colour.
+for path in ("MainActivity.java", "SettingsActivity.java"):
+    text = read(path)
+    for line_no, line in enumerate(text.splitlines(), 1):
+        if re.search(r"setTextColor\(\s*TEAL\s*\)", line):
+            problems.append("%s:%d sets text to TEAL, which is the fill colour; use onTealText()"
+                            % (path, line_no))
+
+# 2. the form scrolls.
+form = main[main.index("private void showOccasionForm"):]
+form = form[:form.index("private void exportData()")]
+if "new ScrollView(" not in form:
+    problems.append("the occasion form is not wrapped in a ScrollView")
+
+# 3. the two calendar pills are painted by one function, and it sets both the fill and the label.
+if "paintKind(" not in form:
+    problems.append("the occasion form does not paint the pills through paintKind()")
+paint = main[main.index("private void paintKind("):]
+paint = paint[:paint.index("private EditText styledField(")]
+for needed in ("hTab.setBackground", "gTab.setBackground", "hTab.setTextColor", "gTab.setTextColor",
+               "onTealText()"):
+    if needed not in paint:
+        problems.append("paintKind() does not set %s" % needed)
+
+# 4. the form asks the shared conversion instead of doing its own arithmetic.
+if "DateFields.toRealDay(" not in form or "DateFields.fromRealDay(" not in form:
+    problems.append("the occasion form does not convert dates through DateFields")
+
+# 5. the home page keeps its place across a rebuild, and shows what was just saved.
+if "scroll.setId(R.id.home_scroll)" not in main:
+    problems.append("the home scroll view has no id, so its position cannot be saved")
+if "public void recreate()" not in main or "homeScroll.getScrollY()" not in main:
+    problems.append("recreate() does not capture the page position")
+if "afterLayout(scroll" not in main or "restoreHomeScroll(scroll)" not in main:
+    problems.append("the page position is not restored after layout")
+if "pendingAnchorId = id;" not in main:
+    problems.append("a save does not mark the occasion to bring into view")
+if "pendingAnchorId = entry.id;" not in main:
+    problems.append("an undo does not mark the occasion to bring into view")
+with open("res/values/ids.xml", encoding="utf-8") as handle:
+    ids = handle.read()
+if 'name="home_scroll"' not in ids:
+    problems.append("res/values/ids.xml has no home_scroll id")
+
+for problem in problems:
+    print("form check: " + problem)
+print("form checks: %d problem(s)" % len(problems))
+sys.exit(1 if problems else 0)
