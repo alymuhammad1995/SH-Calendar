@@ -159,6 +159,14 @@ public class TestSuite {
         // read on the same card.
         double textLight = Palette.contrast(Palette.TEXT_LIGHT, Palette.CARD_LIGHT);
         double textDark = Palette.contrast(Palette.TEXT_DARK, Palette.CARD_DARK);
+        // the Hijri half of today, on its own wash
+        double hijriLight = Palette.contrast(Palette.HIJRI_TODAY_TEXT_LIGHT, Palette.HIJRI_TODAY_WASH_LIGHT);
+        double hijriDark = Palette.contrast(Palette.HIJRI_TODAY_TEXT_DARK, Palette.HIJRI_TODAY_WASH_DARK);
+        check("today's Hijri number reads on its wash in the light theme", hijriLight >= 4.5,
+                "contrast " + hijriLight);
+        check("today's Hijri number reads on its wash in the dark theme", hijriDark >= 4.5,
+                "contrast " + hijriDark);
+        check("the Hijri wash is not the teal wash", Palette.HIJRI_TODAY_WASH_LIGHT != 0xFFEAF2EF, "");
         check("the words around the name read on a light card", textLight >= 4.5, "contrast " + textLight);
         check("the words around the name read on a dark card", textDark >= 4.5, "contrast " + textDark);
         check("contrast of a colour with itself is one", Palette.contrast(0xFF123456, 0xFF123456) == 1.0, "");

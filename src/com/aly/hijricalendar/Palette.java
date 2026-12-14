@@ -36,6 +36,16 @@ public final class Palette {
     public static final int ON_TODAY_RED = 0xFFFFFFFF;
 
     /**
+     * The Hijri half of today, on the small line under the Gregorian number: a warm sand that sits
+     * next to the app's teal without arguing with it, on a pale wash of the same hue. 5.89:1 for the
+     * numerals on their wash in the light theme, 8.34:1 in the dark one, so a 10sp line still reads.
+     */
+    public static final int HIJRI_TODAY_TEXT_LIGHT = 0xFF7A4E12;
+    public static final int HIJRI_TODAY_WASH_LIGHT = 0xFFF6E7CE;
+    public static final int HIJRI_TODAY_TEXT_DARK = 0xFFE7C08A;
+    public static final int HIJRI_TODAY_WASH_DARK = 0xFF33291C;
+
+    /**
      * The ordinary secondary text the name sits inside: the words "developed by" and the rest of
      * that line. Written here as well as in the screen's palette so the pair can be measured.
      */

@@ -918,6 +918,15 @@ public class MainActivity extends Activity {
         TextView small = text(hijriLabel, 10, INK3, false);
         small.setGravity(Gravity.CENTER);
         small.setIncludeFontPadding(false);
+        if (isToday) {
+            // Today reads in both calendars: the Gregorian number is in the teal circle, and the
+            // Hijri number under it sits on a warm sand wash that belongs to the same palette
+            // instead of competing with the teal. Both are measured against their own fill.
+            small.setTextColor(darkNow ? Palette.HIJRI_TODAY_TEXT_DARK : Palette.HIJRI_TODAY_TEXT_LIGHT);
+            small.setBackground(round(darkNow ? Palette.HIJRI_TODAY_WASH_DARK
+                    : Palette.HIJRI_TODAY_WASH_LIGHT, 5, 0, 0));
+            small.setPadding(dp(4), 0, dp(4), 0);
+        }
         // His own occasion used to be a bullet appended to the number, and in Arabic that bullet
         // lands to the left of the digit, where it reads as an Arabic zero: «٠1». It is a drawn
         // dot in the app's own colour now, beside the number instead of inside it.

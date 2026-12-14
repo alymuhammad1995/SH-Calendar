@@ -197,8 +197,17 @@ public final class MonthPreview {
             g.drawString(bigText, cx - big.stringWidth(bigText) / 2, cy - 12 + big.getAscent() / 2 - 4);
             g.setFont(arabic.deriveFont(24f));
             FontMetrics small = g.getFontMetrics();
-            g.setColor(new Color(INK3));
             String smallText = Numerals.apply(String.valueOf(hh[2]));
+            if (isToday) {
+                // the Hijri half of today, on its warm sand wash
+                // the pill is the small line's own height, as the app draws it
+                int w = small.stringWidth(smallText) + 18, hgt = 26;
+                g.setColor(new Color(Palette.HIJRI_TODAY_WASH_LIGHT));
+                g.fill(new RoundRectangle2D.Float(cx - w / 2f, cy + 44 - hgt / 2f, w, hgt, 9, 9));
+                g.setColor(new Color(Palette.HIJRI_TODAY_TEXT_LIGHT));
+            } else {
+                g.setColor(new Color(INK3));
+            }
             g.drawString(smallText, cx - small.stringWidth(smallText) / 2, cy + 52);
         }
 
