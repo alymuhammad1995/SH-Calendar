@@ -1102,9 +1102,8 @@ public class SettingsActivity extends Activity {
         long at = Settings.updateCheckedAt(this);
         box.addView(note(at <= 0
                 ? t("لسه ما اتعملهاش تحقق.", "Not checked yet.")
-                : t("آخر تحقق ", "Last checked ") + android.text.format.DateUtils
-                        .getRelativeTimeSpanString(at, System.currentTimeMillis(),
-                                android.text.format.DateUtils.MINUTE_IN_MILLIS)));
+                : t("آخر تحقق ", "Last checked ")
+                        + Phrases.duration(System.currentTimeMillis() - at, ar)));
 
         TextView check = chip(t("تحقق الآن", "Check now"), false);
         check.setOnClickListener(new View.OnClickListener() {
