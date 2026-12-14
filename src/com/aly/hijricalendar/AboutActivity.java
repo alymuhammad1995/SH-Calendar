@@ -19,7 +19,7 @@ import android.widget.TextView;
  */
 public class AboutActivity extends Activity {
 
-    private int BG, CARD, INK, INK2, INK3, TEAL, TEAL_WASH;
+    private int BG, CARD, INK, INK2, INK3, TEAL, TEAL_WASH, BLUE;
     private boolean ar;
 
     @Override
@@ -40,9 +40,11 @@ public class AboutActivity extends Activity {
         if (WidgetTheme.isDark(this)) {
             BG = 0xFF14100F; CARD = 0xFF1E1918; INK = 0xFFFCFAF9; INK2 = 0xFFCFC7C3; INK3 = 0xFFB0A7A3;
             TEAL = 0xFF7FC0AE; TEAL_WASH = 0xFF22302C;
+            BLUE = Palette.NAME_BLUE_DARK;
         } else {
             BG = 0xFFF7F4F2; CARD = 0xFFFFFFFF; INK = 0xFF17120F; INK2 = 0xFF4A4441; INK3 = 0xFF635C59;
             TEAL = 0xFF2F7D6C; TEAL_WASH = 0xFFEAF2EF;
+            BLUE = Palette.NAME_BLUE_LIGHT;
         }
     }
 
@@ -123,7 +125,8 @@ public class AboutActivity extends Activity {
         version.setBackground(round(TEAL_WASH, 10, 0, 0));
         card.addView(version);
 
-        TextView by = text(t("مطور بواسطة Aly Shoughi", "Developed by Aly Shoughi"), 14, INK, false);
+        // the name in the app's own blue, chosen against both cards rather than picked by eye
+        TextView by = text(t("مطور بواسطة Aly Shoughi", "Developed by Aly Shoughi"), 14, BLUE, false);
         by.setGravity(Gravity.CENTER);
         by.setPadding(0, dp(14), 0, dp(2));
         card.addView(by);

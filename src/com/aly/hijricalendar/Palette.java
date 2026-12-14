@@ -1,0 +1,46 @@
+package com.aly.hijricalendar;
+
+/**
+ * The colours that are a decision rather than a theme value, with the contrast they were chosen for.
+ *
+ * The developer's name is the only blue in the app, so it is written down here once, with the two
+ * values a light card and a dark card need, and a contrast function so the choice can be checked
+ * rather than argued about. Both values sit far above the 4.5:1 a small line of text needs, which
+ * is what keeps the name legible on the card it sits on in either theme.
+ *
+ * Pure logic, so the contrast can be tested on a plain JVM.
+ */
+public final class Palette {
+
+    private Palette() {}
+
+    /** The card the name sits on, light and dark, as the app paints them. */
+    public static final int CARD_LIGHT = 0xFFFFFFFF;
+    public static final int CARD_DARK = 0xFF1E1918;
+
+    /** The developer's name on a light card: a calm blue with a touch of the app's own teal in it. */
+    public static final int NAME_BLUE_LIGHT = 0xFF1A5FB4;
+
+    /** The same name on a dark card: lighter, at the same weight of contrast as the app's teal. */
+    public static final int NAME_BLUE_DARK = 0xFF8AB4F8;
+
+    /** WCAG contrast ratio between two opaque colours, from 1 (identical) to 21 (black on white). */
+    public static double contrast(int a, int b) {
+        double la = luminance(a);
+        double lb = luminance(b);
+        double hi = Math.max(la, lb);
+        double lo = Math.min(la, lb);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    private static double luminance(int colour) {
+        return 0.2126 * channel((colour >> 16) & 0xFF)
+                + 0.7152 * channel((colour >> 8) & 0xFF)
+                + 0.0722 * channel(colour & 0xFF);
+    }
+
+    private static double channel(int value) {
+        double v = value / 255.0;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+}

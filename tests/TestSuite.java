@@ -23,6 +23,7 @@ import com.aly.hijricalendar.Greetings;
 import com.aly.hijricalendar.Update;
 import com.aly.hijricalendar.Layouts;
 import com.aly.hijricalendar.Week;
+import com.aly.hijricalendar.Palette;
 import com.aly.hijricalendar.OccasionKind;
 
 import java.util.List;
@@ -82,6 +83,29 @@ public class TestSuite {
      * Where the week starts, and what that does to a month grid: the blanks before the first of the
      * month, the header order, and a week that straddles two months.
      */
+    /**
+     * The one blue in the app: the developer's name on the about card. It has to be legible on the
+     * card in both themes, and it has to actually be blue.
+     */
+    static void paletteTests() {
+        double light = Palette.contrast(Palette.NAME_BLUE_LIGHT, Palette.CARD_LIGHT);
+        double dark = Palette.contrast(Palette.NAME_BLUE_DARK, Palette.CARD_DARK);
+        check("the name reads on a light card", light >= 4.5, "contrast " + light);
+        check("the name reads on a dark card", dark >= 4.5, "contrast " + dark);
+        check("the light blue is blue", blue(Palette.NAME_BLUE_LIGHT), "");
+        check("the dark blue is blue", blue(Palette.NAME_BLUE_DARK), "");
+        check("contrast of a colour with itself is one", Palette.contrast(0xFF123456, 0xFF123456) == 1.0, "");
+        check("black on white is the maximum", Math.abs(Palette.contrast(0xFF000000, 0xFFFFFFFF) - 21.0) < 0.01, "");
+    }
+
+    /** Blue in the plain sense: more blue than red, and more blue than green. */
+    private static boolean blue(int colour) {
+        int r = (colour >> 16) & 0xFF;
+        int g = (colour >> 8) & 0xFF;
+        int b = colour & 0xFF;
+        return b > r && b > g;
+    }
+
     static void weekTests() {
         check("the week starts on Saturday unless he says otherwise", Week.DEFAULT_FIRST == 6, "");
         check("the first day sits in the first column", Week.columnOf(6, 6) == 0, "");
@@ -895,6 +919,7 @@ public class TestSuite {
         updateTests();
         layoutTests();
         weekTests();
+        paletteTests();
         personalTests();
         writePathTests();
         numeralTests();
