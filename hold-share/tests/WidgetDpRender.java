@@ -118,7 +118,12 @@ public final class WidgetDpRender {
             double cy = gridTop + row * rowH + rowH / 2;
             boolean isToday = dayNumber == today;
             if (isToday) {
-                double d = Math.min(cellW * s, rowH) * 0.98;   // the red background fills its cell
+                // the app draws today as a fixed-size circle, not a stretched oval: the largest
+                // ladder size (13,16,18,21,24,28,32dp) that still fits the cell
+                double fitDp = Math.min(cellW, rowH / s);
+                double pick = 13;
+                for (double size : new double[]{13, 16, 18, 21, 24, 28, 32}) if (size <= fitDp + 0.5) pick = size;
+                double d = pick * s;
                 g.setColor(new Color(RED));
                 g.fill(new java.awt.geom.Ellipse2D.Double(cx - d / 2, cy - d / 2, d, d));
                 g.setColor(Color.WHITE);

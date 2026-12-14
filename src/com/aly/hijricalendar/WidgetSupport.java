@@ -149,6 +149,45 @@ public final class WidgetSupport {
         }
     }
 
+    /** Sizes of the fixed-size today circle; each has its own drawable under res/drawable-v23. */
+    private static final int[] TODAY_SIZES = {13, 16, 18, 21, 24, 28, 32};
+    private static final int[] TODAY_DRAWABLES = {
+            R.drawable.widget_today_red_13, R.drawable.widget_today_red_16,
+            R.drawable.widget_today_red_18, R.drawable.widget_today_red_21,
+            R.drawable.widget_today_red_24, R.drawable.widget_today_red_28,
+            R.drawable.widget_today_red_32
+    };
+
+    /**
+     * The today circle for this widget: the largest fixed size that still fits the cell it sits
+     * in, so the marker stays a circle at every widget size and every row height. Layer-list
+     * sizing needs Android 6, so older launchers keep the plain oval background.
+     */
+    private static int todayMarker(Context context, int widgetId, int rows) {
+        if (widgetId <= 0 || android.os.Build.VERSION.SDK_INT < 23) {
+            return R.drawable.widget_today_red;
+        }
+        try {
+            android.os.Bundle o = android.appwidget.AppWidgetManager.getInstance(context)
+                    .getAppWidgetOptions(widgetId);
+            if (o == null) return R.drawable.widget_today_red;
+            int wdp = o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+            int hdp = o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+            if (wdp <= 0) return R.drawable.widget_today_red;
+            // 7dp padding either side, seven columns; the header and title take about 54dp
+            float cellW = (wdp - 14f) / 7f;
+            float cellH = hdp > 0 ? (hdp - 54f) / Math.max(1, rows) : cellW;
+            float fits = Math.min(cellW, cellH);
+            int best = 0;
+            for (int i = 0; i < TODAY_SIZES.length; i++) {
+                if (TODAY_SIZES[i] <= fits + 0.5f) best = i;
+            }
+            return TODAY_DRAWABLES[best];
+        } catch (Throwable ignored) {
+            return R.drawable.widget_today_red;
+        }
+    }
+
     /** Never let a bad widget take the launcher down: fall back to a plain label. */
     static RemoteViews build(Context context, Class<?> provider, int widgetId) {
         try {
@@ -264,9 +303,11 @@ public final class WidgetSupport {
                 int shown = gregorian ? HijriCal.dayNumberToGreg(dayNumber)[2] : index + 1;
                 month.setTextViewText(id, Numerals.apply(String.valueOf(shown)));
                 if (dayNumber == today) {
-                    // today is a filled red circle with white in it, as on the phone
+                    // today is a filled red circle with white in it, as on the phone. The circle
+                    // is a fixed square, so a tall row cannot stretch it into an oval.
                     month.setTextColor(id, Palette.ON_TODAY_RED);
-                    month.setInt(id, "setBackgroundResource", R.drawable.widget_today_red);
+                    month.setInt(id, "setBackgroundResource",
+                            todayMarker(context, widgetId, rowsNeeded));
                 } else {
                     month.setTextColor(id, cellColor);
                     month.setInt(id, "setBackgroundResource", 0);
