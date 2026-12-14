@@ -34,8 +34,8 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="أح"
-            android:textColor="#A9A3A3"
-            android:textSize="9sp"
+            android:textColor="#221C1E"
+            android:textSize="10sp"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/wd1"
@@ -46,8 +46,8 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="إث"
-            android:textColor="#A9A3A3"
-            android:textSize="9sp"
+            android:textColor="#221C1E"
+            android:textSize="10sp"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/wd2"
@@ -58,8 +58,8 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="ثل"
-            android:textColor="#A9A3A3"
-            android:textSize="9sp"
+            android:textColor="#221C1E"
+            android:textSize="10sp"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/wd3"
@@ -70,8 +70,8 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="أر"
-            android:textColor="#A9A3A3"
-            android:textSize="9sp"
+            android:textColor="#221C1E"
+            android:textSize="10sp"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/wd4"
@@ -82,8 +82,8 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="خم"
-            android:textColor="#A9A3A3"
-            android:textSize="9sp"
+            android:textColor="#221C1E"
+            android:textSize="10sp"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/wd5"
@@ -94,8 +94,8 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="جم"
-            android:textColor="#A9A3A3"
-            android:textSize="9sp"
+            android:textColor="#221C1E"
+            android:textSize="10sp"
             android:textStyle="bold" />
         <TextView
             android:id="@+id/wd6"
@@ -106,8 +106,8 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="سب"
-            android:textColor="#A9A3A3"
-            android:textSize="9sp"
+            android:textColor="#221C1E"
+            android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>
 

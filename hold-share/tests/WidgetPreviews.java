@@ -86,9 +86,9 @@ public final class WidgetPreviews {
         g.drawString(shown, size - pad - fm.stringWidth(shown), pad + fm.getAscent());
 
         int headerTop = pad + (int) (76 * k);
-        g.setFont(arabicBold.deriveFont((float) (33 * k)));
+        g.setFont(arabicBold.deriveFont((float) (36.4 * k)));
         fm = g.getFontMetrics();
-        g.setColor(new Color(INK3));
+        g.setColor(new Color(INK));
         for (int i = 0; i < 7; i++) {
             String letter = HijriCal.weekdayInitial(Week.weekdayAt(first, i), true);
             int cx = pad + (size - 2 * pad) * (6 - i) / 6;
@@ -99,7 +99,7 @@ public final class WidgetPreviews {
         int rows = (offset + length + 6) / 7;
         int gridTop = headerTop + (int) (46 * k);
         int rowHeight = (size - pad - gridTop) / rows;
-        g.setFont(arabic.deriveFont((float) (40 * k)));
+        g.setFont(arabicBold.deriveFont((float) (40 * k)));   // the day numbers are bold in the layout
         fm = g.getFontMetrics();
         for (int i = 0; i < length; i++) {
             int cell = i + offset;

@@ -163,7 +163,9 @@ public final class WidgetSupport {
             int offset = Week.offset(HijriCal.weekday(monthStartReal), first);
             boolean dark = WidgetTheme.isDark(context);
             int titleColor = dark ? Palette.MONTH_RED_DARK : Palette.MONTH_RED_LIGHT;
-            int headerColor = dark ? W_INK3_D : W_INK3_L;
+            // the weekday letters are set in the same ink as the day numbers, so the header
+            // reads as strongly as the grid instead of fading behind it
+            int headerColor = dark ? W_INK_D : W_INK_L;
             int cellColor = dark ? W_INK_D : W_INK_L;
             month.setInt(R.id.w_root, "setBackgroundResource",
                     dark ? R.drawable.widget_bg_dark : R.drawable.widget_bg);

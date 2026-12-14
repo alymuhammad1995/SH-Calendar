@@ -18,8 +18,10 @@ public final class WidgetReview {
     static int today;
 
     public static void main(String[] args) throws Exception {
-        arBold = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/noto_ar_bold.ttf"));
-        latBold = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/inter_bold.ttf"));
+        // the widget layouts set @font/plex_ar and bold, and Plex carries Latin too, so one face
+        // draws both letterings here exactly as the widget does
+        arBold = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/plex_ar_bold.ttf"));
+        latBold = arBold;
         today = HijriCal.gregToDayNumber(2026, 12, 14);
         month("/downloads/widget-2x2-hijri-ar.png", false, true);
         month("/downloads/widget-2x2-hijri-latin.png", false, false);
@@ -63,9 +65,9 @@ public final class WidgetReview {
         g.drawString(title, size - pad - fm.stringWidth(title), pad + fm.getAscent());
 
         int headerTop = pad + (int) (76 * k);
-        g.setFont(face(arabic).deriveFont((float) (33 * k)));   // 9sp bold, as the layouts now say
+        g.setFont(face(arabic).deriveFont((float) (36.4 * k)));   // 10sp bold, as the layouts now say
         fm = g.getFontMetrics();
-        g.setColor(new Color(INK3));
+        g.setColor(new Color(INK));   // the same ink as the day numbers
         for (int i = 0; i < 7; i++) {
             String letter = HijriCal.weekdayInitial(Week.weekdayAt(first, i), arabic);
             int cx = pad + (size - 2 * pad) * (6 - i) / 6;
