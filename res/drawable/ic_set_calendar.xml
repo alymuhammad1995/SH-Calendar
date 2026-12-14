@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Traced from the original artwork by hold-share/tests/trace_icons.py; a vector, so
-     it is the same shape at any density. -->
+<!-- Drawn by hold-share/tests/redraw_icons.py: one 24dp grid, one colour, round caps and
+     joins, curves as Beziers rather than traced pixels or sampled points. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
-    android:viewportWidth="96" android:viewportHeight="96">
-    <path android:fillColor="#FF4E8F80" android:pathData="M26.00 11.58 L31.00 11.58 L32.00 12.04 L32.49 14.00 L32.57 20.00 L33.01 21.00 L34.00 21.42 L61.00 21.50 L63.99 21.00 L64.43 20.00 L64.51 14.00 L65.03 12.00 L67.00 11.50 L71.00 11.58 L71.97 12.00 L72.41 13.00 L72.57 20.00 L73.00 20.99 L74.00 21.42 L80.00 21.77 L82.34 23.00 L85.00 25.66 L86.23 28.00 L86.49 30.00 L86.45 79.00 L84.47 83.00 L82.34 85.00 L80.00 86.23 L17.00 86.45 L14.00 85.24 L11.00 82.34 L9.77 80.00 L9.51 78.00 L9.55 29.00 L11.00 25.66 L14.00 22.76 L17.00 21.55 L23.00 21.42 L24.00 20.99 L24.43 20.00 L24.59 13.00 L25.03 12.00 L26.00 11.58 Z M18.01 30.00 L17.57 31.00 L17.57 36.00 L18.01 37.00 L19.00 37.42 L75.00 37.50 L77.99 37.00 L78.43 36.00 L78.43 31.00 L77.99 30.00 L77.00 29.58 L21.00 29.50 L18.01 30.00 Z M18.01 44.00 L17.50 46.00 L17.50 75.00 L18.01 78.00 L21.00 78.50 L75.00 78.50 L77.99 78.00 L78.50 76.00 L78.50 47.00 L77.99 44.00 L75.00 43.50 L21.00 43.50 L18.01 44.00 Z" />
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FF2F7D6C" android:strokeWidth="1.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M6.3 6.3 L17.7 6.3 C19.03 6.3 20.1 7.37 20.1 8.7 L20.1 17.9 C20.1 19.23 19.03 20.3 17.7 20.3 L6.3 20.3 C4.97 20.3 3.9 19.23 3.9 17.9 L3.9 8.7 C3.9 7.37 4.97 6.3 6.3 6.3 Z" />
+    <path android:strokeColor="#FF2F7D6C" android:strokeWidth="1.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M8.3 3.3 V7.5" />
+    <path android:strokeColor="#FF2F7D6C" android:strokeWidth="1.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M15.7 3.3 V7.5" />
+    <path android:strokeColor="#FF2F7D6C" android:strokeWidth="1.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent"
+        android:pathData="M4.4 11.5 H19.6" />
 </vector>

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Traced from the original artwork by hold-share/tests/trace_icons.py; a vector, so
-     it is the same shape at any density. -->
+<!-- Drawn by hold-share/tests/redraw_icons.py: one 24dp grid, one colour, round caps and
+     joins, curves as Beziers rather than traced pixels or sampled points. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
-    android:viewportWidth="96" android:viewportHeight="96">
-    <path android:fillColor="#FF4E8F80" android:pathData="M42.00 10.77 L45.00 10.47 L46.12 11.00 L39.75 18.00 L37.75 21.00 L33.76 29.00 L31.54 38.00 L31.54 48.00 L33.76 57.00 L37.75 65.00 L40.52 69.00 L46.00 74.48 L50.00 77.25 L56.00 80.24 L62.00 81.78 L63.81 83.00 L63.00 84.12 L60.00 85.23 L55.00 86.45 L52.00 86.50 L47.00 86.45 L39.00 84.23 L33.00 81.24 L28.00 77.47 L25.00 74.34 L20.72 68.00 L17.77 62.00 L15.55 53.00 L15.77 42.00 L17.77 34.00 L21.76 26.00 L25.53 21.00 L28.66 18.00 L33.00 14.76 L39.00 11.77 L42.00 10.77 Z" />
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF2F7D6C" android:pathData="M17.12 4.84 C13.89 2.54 9.53 2.67 6.45 5.17 C3.37 7.67 2.35 11.92 3.95 15.54 C5.54 19.17 9.37 21.28 13.29 20.71 C17.21 20.13 20.26 17 20.74 13.06 C19.85 15.63 17.48 17.39 14.77 17.49 C12.05 17.6 9.55 16.04 8.46 13.56 C7.37 11.07 7.91 8.17 9.82 6.25 C11.73 4.32 14.63 3.76 17.12 4.84 Z" />
 </vector>

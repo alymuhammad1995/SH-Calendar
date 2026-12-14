@@ -78,6 +78,7 @@ public class AboutActivity extends Activity {
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.ic_set_info);
+        icon.setColorFilter(TEAL);
         row.addView(icon, new LinearLayout.LayoutParams(dp(26), dp(26)));
 
         TextView title = text(t("عن التطبيق", "About"), 22, INK, true);
@@ -165,6 +166,7 @@ public class AboutActivity extends Activity {
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.ic_set_warning);
+        icon.setColorFilter(TEAL);
         row.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
 
         LinearLayout names = new LinearLayout(this);

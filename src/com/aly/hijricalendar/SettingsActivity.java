@@ -218,6 +218,7 @@ public class SettingsActivity extends Activity {
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.ic_set_gear);
+        icon.setColorFilter(TEAL);
         row.addView(icon, new LinearLayout.LayoutParams(dp(26), dp(26)));
 
         TextView title = text(t("الإعدادات", "Settings"), 22, INK, true);
@@ -358,7 +359,7 @@ public class SettingsActivity extends Activity {
         column.addView(sample);
 
         row.addView(column, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (selected) row.addView(text("\u2713", 15, TEAL, true));
+        if (selected) row.addView(glyph(R.drawable.ic_check, 16, TEAL));
         row.setOnClickListener(click);
         return row;
     }
@@ -385,7 +386,7 @@ public class SettingsActivity extends Activity {
         final AlertDialog[] holder = new AlertDialog[1];
         for (int i = 0; i < 7; i++) {
             final int day = Week.weekdayAt(Week.DEFAULT_FIRST, i);
-            list.addView(pickerRow(HijriCal.weekdayLabel(day, ar), day == current ? "\u2713" : "",
+            list.addView(pickerRow(HijriCal.weekdayLabel(day, ar), day == current,
                     new View.OnClickListener() {
                         public void onClick(View v) {
                             Settings.setFirstDay(SettingsActivity.this, day);
@@ -931,7 +932,7 @@ public class SettingsActivity extends Activity {
         list.setPadding(dp(4), dp(4), dp(4), dp(4));
         list.setBackgroundColor(CARD);
 
-        list.addView(pickerRow(t("تحديد من الموقع", "Detect from location"), "", new View.OnClickListener() {
+        list.addView(pickerRow(t("تحديد من الموقع", "Detect from location"), false, new View.OnClickListener() {
             public void onClick(View v) {
                 if (countryDialog != null) countryDialog.dismiss();
                 requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
@@ -943,7 +944,7 @@ public class SettingsActivity extends Activity {
         for (int i = 0; i < codes.length; i++) {
             final String chosen = codes[i];
             boolean on = chosen.equals(current);
-            list.addView(pickerRow(CountryOccasions.arabName(chosen, ar), on ? "✓" : "",
+            list.addView(pickerRow(CountryOccasions.arabName(chosen, ar), on,
                     new View.OnClickListener() {
                         public void onClick(View v) {
                             Settings.setCountry(SettingsActivity.this, chosen);
@@ -1039,17 +1040,25 @@ public class SettingsActivity extends Activity {
         accountDialog.show();
     }
 
-    private View pickerRow(String label, String mark, View.OnClickListener click) {
+    private View pickerRow(String label, boolean on, View.OnClickListener click) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(12), dp(11), dp(12), dp(11));
-        boolean on = mark.length() > 0;
         row.addView(text(label, 14, on ? TEAL : INK, on),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (on) row.addView(text(mark, 14, TEAL, true));
+        if (on) row.addView(glyph(R.drawable.ic_check, 16, TEAL));
         row.setOnClickListener(click);
         return row;
+    }
+
+    /** An icon from the app's own set, tinted and sized in dp. Same grid as MainActivity's. */
+    private ImageView glyph(int res, int sizeDp, int tint) {
+        ImageView view = new ImageView(this);
+        view.setImageResource(res);
+        view.setColorFilter(tint);
+        view.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+        return view;
     }
 
     private View hairline() {
@@ -1203,6 +1212,7 @@ public class SettingsActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icon = new ImageView(this);
         icon.setImageResource(iconRes);
+        icon.setColorFilter(TEAL);   // the file's own colour is the light one; the theme decides
         LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(20), dp(20));
         iconParams.setMargins(0, 0, dp(10), 0);
         top.addView(icon, iconParams);
@@ -1226,6 +1236,7 @@ public class SettingsActivity extends Activity {
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(iconRes);
+        icon.setColorFilter(TEAL);   // the file's own colour is the light one; the theme decides
         LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(20), dp(20));
         iconParams.setMargins(0, 0, dp(10), 0);
         row.addView(icon, iconParams);

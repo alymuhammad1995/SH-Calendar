@@ -361,6 +361,7 @@ public class MainActivity extends Activity {
         settings.setBackground(round(TEAL_WASH, 10, 0, 0));
         ImageView gear = new ImageView(this);
         gear.setImageResource(R.drawable.ic_set_gear);
+        gear.setColorFilter(TEAL);
         LinearLayout.LayoutParams gearParams = new LinearLayout.LayoutParams(dp(16), dp(16));
         gearParams.setMargins(0, 0, dp(6), 0);
         settings.addView(gear, gearParams);
@@ -625,7 +626,7 @@ public class MainActivity extends Activity {
 
             // a built-in occasion shares the same card as his own: same layout, same sheet, and
             // the religious ones open on the Hijri date
-            TextView share = text("\u2197", 16, TEAL_TEXT, true);
+            ImageView share = glyph(R.drawable.ic_share, 16, TEAL_TEXT);
             share.setPadding(dp(8), dp(2), dp(2), dp(2));
             share.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -1062,7 +1063,7 @@ public class MainActivity extends Activity {
                 count.setGravity(Gravity.END);
                 count.setPadding(0, 0, dp(10), 0);
 
-                TextView remove = text("×", 20, INK3, false);
+                ImageView remove = glyph(R.drawable.ic_x, 16, INK3);
                 remove.setPadding(dp(6), 0, dp(6), 0);
                 remove.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
@@ -1070,7 +1071,7 @@ public class MainActivity extends Activity {
                     }
                 });
 
-                TextView share = text("\u2197", 16, TEAL_TEXT, true);
+                ImageView share = glyph(R.drawable.ic_share, 16, TEAL_TEXT);
                 share.setPadding(dp(8), dp(2), dp(2), dp(2));
                 share.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
@@ -1409,7 +1410,7 @@ public class MainActivity extends Activity {
                 names.addView(text(t("الحساب الأساسي على التليفون", "the phone's primary account"), 11, INK3, false));
             }
             row.addView(names, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (on) row.addView(text("✓", 14, TEAL_TEXT, true));
+            if (on) row.addView(glyph(R.drawable.ic_check, 16, TEAL_TEXT));
             row.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     Settings.setAccount(MainActivity.this, candidate.name);
@@ -1479,7 +1480,7 @@ public class MainActivity extends Activity {
             row.setPadding(dp(14), dp(12), dp(14), dp(12));
             row.addView(text(labels[i], 14, on ? TEAL_TEXT : INK, on),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (on) row.addView(text("✓", 14, TEAL_TEXT, true));
+            if (on) row.addView(glyph(R.drawable.ic_check, 16, TEAL_TEXT));
             row.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     Settings.setOccasionLead(MainActivity.this, id, value);
@@ -2559,7 +2560,7 @@ public class MainActivity extends Activity {
         input.setPadding(dp(10), dp(11), dp(6), dp(11));
         field.addView(input, weightParams(1, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        final TextView clear = text("×", 18, INK3, false);
+        final ImageView clear = glyph(R.drawable.ic_x, 16, INK3);
         clear.setPadding(dp(10), dp(4), dp(6), dp(4));
         clear.setVisibility(View.GONE);
         clear.setOnClickListener(new View.OnClickListener() {
@@ -3098,6 +3099,19 @@ public class MainActivity extends Activity {
                 convResult.setText("تعذر تحويل التاريخ");
             }
         }
+    }
+
+    /**
+     * An icon from the app's own set, tinted and sized in dp. Every icon in the app comes through
+     * here or its twin in SettingsActivity, so they are all drawn on the same 24 grid at the same
+     * optical weight - no text glyphs standing in for a mark.
+     */
+    private ImageView glyph(int res, int sizeDp, int tint) {
+        ImageView view = new ImageView(this);
+        view.setImageResource(res);
+        view.setColorFilter(tint);
+        view.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+        return view;
     }
 
     private TextView navButton(String label, View.OnClickListener click) {

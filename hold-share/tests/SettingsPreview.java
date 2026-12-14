@@ -13,8 +13,8 @@ import javax.imageio.ImageIO;
  *
  * A study drawn from the screen's own code - the same palette constants, the same sizes, the same
  * strings - with the bundled font files loaded directly, at 2x, right to left like the Arabic
- * screen. The row icons are plain marks drawn here; the app uses its own vector icons. The phone
- * draws the real thing.
+ * screen. Every row icon is the app's own vector file, rendered through VectorRender at the size the
+ * row uses, in the theme's teal. The phone draws the real thing.
  */
 public final class SettingsPreview {
     static final int SCALE = 2;
@@ -40,8 +40,8 @@ public final class SettingsPreview {
         arabicRegular[1] = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/noto_ar_regular.ttf"));
         arabicBold[2] = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/almarai_bold.ttf"));
         arabicRegular[2] = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/almarai_regular.ttf"));
-        render("/downloads/settings-font-21614.png", false);
-        render("/downloads/settings-font-21614-dark.png", true);
+        render("/downloads/settings-icons-21614.png", false);
+        render("/downloads/settings-icons-21614-dark.png", true);
     }
 
     static int px(int dp) { return dp * SCALE; }
@@ -68,6 +68,7 @@ public final class SettingsPreview {
 
     static void render(String out, boolean d) throws Exception {
         palette(d);
+        VectorRender.TINT = TEAL;   // the row icons follow the theme, as the app does
         int w = px(WIDTH_DP), h = px(HEIGHT_DP);
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
@@ -152,7 +153,7 @@ public final class SettingsPreview {
         FontMetrics fm = g.getFontMetrics();
         g.setColor(new Color(INK));
         right(g, "مظهر التطبيق", right - px(30), mid + fm.getAscent() / 2 - px(3));
-        mark(g, right - px(10), mid, 0);
+        icon(g, "ic_set_theme", right - px(10), mid);
         chips(g, left, mid, new String[]{"تلقائي", "داكن", "فاتح"}, dark ? 1 : 2);
         return y + rowH;
     }
@@ -164,7 +165,7 @@ public final class SettingsPreview {
         FontMetrics fm = g.getFontMetrics();
         g.setColor(new Color(INK));
         right(g, "الخط", right - px(30), mid + fm.getAscent() / 2 - px(3));
-        mark(g, right - px(10), mid, 1);
+        icon(g, "ic_set_font", right - px(10), mid);
 
         Font chipFont = latinName(SELECTED, false);
         g.setFont(chipFont);
@@ -187,7 +188,7 @@ public final class SettingsPreview {
         FontMetrics fm = g.getFontMetrics();
         g.setColor(new Color(INK));
         right(g, label, right - px(30), mid + fm.getAscent() / 2 - px(3));
-        mark(g, right - px(10), mid, icon);
+        icon(g, iconName(icon), right - px(10), mid);
         chips(g, left, mid, values, selected);
         return y + rowH;
     }
@@ -206,6 +207,15 @@ public final class SettingsPreview {
             g.drawString(values[i], x + px(10), centerY - chipH / 2f + px(6) + fm.getAscent() - px(3));
             x += chipW + px(4);
         }
+    }
+
+    static String iconName(int which) {
+        return which == 1 ? "ic_set_font" : which == 2 ? "ic_set_weight" : "ic_set_calendar";
+    }
+
+    /** A row icon, drawn from the vector file the app ships. */
+    static void icon(Graphics2D g, String name, int cx, int cy) {
+        VectorRender.draw(g, "res/drawable/" + name + ".xml", cx, cy, px(20));
     }
 
     /** A row icon, drawn as a plain mark: the app uses its own vector icons here. */
@@ -230,10 +240,7 @@ public final class SettingsPreview {
     }
 
     static void gear(Graphics2D g, int cx, int cy) {
-        g.setColor(new Color(TEAL));
-        g.setStroke(new BasicStroke(1.6f * SCALE));
-        g.draw(new Ellipse2D.Float(cx - px(7), cy - px(7), px(14), px(14)));
-        g.fill(new Ellipse2D.Float(cx - px(3), cy - px(3), px(6), px(6)));
+        VectorRender.draw(g, "res/drawable/ic_set_gear.xml", cx, cy, px(26));
     }
 
     /** A tick drawn as two strokes, because U+2713 is in none of the bundled faces. */
