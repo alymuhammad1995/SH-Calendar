@@ -157,7 +157,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:icon="@drawable/ic_cal_0_01"
-            android:enabled="true">
+            android:enabled="false">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -2389,7 +2389,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:icon="@drawable/ic_cal_6_01"
-            android:enabled="false">
+            android:enabled="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

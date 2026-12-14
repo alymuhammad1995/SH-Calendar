@@ -52,8 +52,8 @@ missing = [('%d_%02d' % (dow, day)) for dow in range(7) for day in range(1, 32)
 if missing:
     fails.append('missing icon aliases: %s' % ', '.join(missing[:8]))
 enabled = ['%s_%s' % (dow, day) for dow, day, state in aliases if state == 'true']
-if enabled != ['0_01']:
-    fails.append('expected only Ic0_01 enabled by default, got %s' % enabled)
+if enabled != ['6_01']:
+    fails.append('expected only Ic6_01 enabled by default (Saturday the 1st), got %s' % enabled)
 # every alias points at an icon that exists, and every icon has its two glyphs
 for dow, day, _ in aliases:
     icon = root / ('res/drawable/ic_cal_%s_%s.xml' % (dow, day))
