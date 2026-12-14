@@ -22,6 +22,7 @@ import com.aly.hijricalendar.Reminders;
 import com.aly.hijricalendar.Greetings;
 import com.aly.hijricalendar.Update;
 import com.aly.hijricalendar.Layouts;
+import com.aly.hijricalendar.Week;
 import com.aly.hijricalendar.OccasionKind;
 
 import java.util.List;
@@ -77,6 +78,43 @@ public class TestSuite {
      * The phone layout is the layout 2.16.5 shipped: every wide-screen number is behind a gate, and
      * below the gate the class returns the exact constant the app used before, not a computed one.
      */
+    /**
+     * Where the week starts, and what that does to a month grid: the blanks before the first of the
+     * month, the header order, and a week that straddles two months.
+     */
+    static void weekTests() {
+        check("the week starts on Saturday unless he says otherwise", Week.DEFAULT_FIRST == 6, "");
+        check("the first day sits in the first column", Week.columnOf(6, 6) == 0, "");
+        check("the day after it sits in the second", Week.columnOf(0, 6) == 1, "");
+        check("a day before it wraps to the last column", Week.columnOf(5, 6) == 6, "");
+        check("columns read back to the same days", Week.weekdayAt(6, 0) == 6 && Week.weekdayAt(6, 1) == 0
+                && Week.weekdayAt(6, 6) == 5, "");
+        boolean allSeven = true;
+        for (int first = 0; first < 7; first++) {
+            boolean[] seen = new boolean[7];
+            for (int column = 0; column < 7; column++) seen[Week.weekdayAt(first, column)] = true;
+            for (int i = 0; i < 7; i++) if (!seen[i]) allSeven = false;
+        }
+        check("every first day still gives seven distinct columns", allSeven, "");
+        check("a month starting mid-week leaves the right blanks", Week.offset(3, 6) == 4, "");
+        check("another first day moves the same month's blanks", Week.offset(3, 0) == 3, "");
+        check("the whole month still fits in whole weeks",
+                Week.rows(Week.offset(3, 6), 30) * 7 >= Week.offset(3, 6) + 30, "");
+        check("the last row never ends past the grid", Week.rows(0, 28) == 4 && Week.rows(6, 31) == 6, "");
+        boolean straddles = true;
+        for (int first = 0; first < 7; first++) {
+            int day = 1000;
+            int start = Week.startOfWeek(day, first);
+            if (start > day || day >= start + 7) straddles = false;
+            for (int i = 0; i < 7; i++) {
+                if (Week.startOfWeek(start + i, first) != start) straddles = false;
+            }
+        }
+        check("a week is the same week from any day inside it", straddles, "");
+        check("the day before a week's start belongs to the week before",
+                Week.startOfWeek(Week.startOfWeek(1000, 6) - 1, 6) == Week.startOfWeek(1000, 6) - 7, "");
+    }
+
     static void layoutTests() {
         check("a phone is not wide", !Layouts.wide(411), "");
         check("just under the line is not wide", !Layouts.wide(599), "");
@@ -856,6 +894,7 @@ public class TestSuite {
         greetingTests();
         updateTests();
         layoutTests();
+        weekTests();
         personalTests();
         writePathTests();
         numeralTests();

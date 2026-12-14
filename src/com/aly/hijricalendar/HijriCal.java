@@ -306,6 +306,12 @@ public final class HijriCal {
         return arabic ? WEEKDAYS_NARROW[i] : WEEKDAYS_NARROW_EN[i];
     }
 
+    /** The full name of a weekday by its index, Sunday being 0. */
+    public static String weekdayLabel(int index, boolean arabic) {
+        int i = Math.max(0, Math.min(6, index));
+        return arabic ? WEEKDAYS[i] : WEEKDAYS_EN[i];
+    }
+
     public static String weekdayShort(int index, boolean arabic) {
         return arabic ? WEEKDAYS_SHORT[index] : WEEKDAYS_SHORT_EN[index];
     }

@@ -470,7 +470,8 @@ public class MainActivity extends Activity {
         weekRow.setOrientation(LinearLayout.HORIZONTAL);
         weekRow.setPadding(0, dp(12), 0, dp(2));
         for (int i = 0; i < 7; i++) {
-            TextView d = text(HijriCal.weekdayShort(i, ar), 11, INK3, false);
+            // the header follows the week's own start, so the first column is the day he chose
+            TextView d = text(HijriCal.weekdayShort(Week.weekdayAt(Settings.firstDay(this), i), ar), 11, INK3, false);
             d.setGravity(Gravity.CENTER);
             weekRow.addView(d, weightParams(1, dp(Layouts.weekdayHeaderHeightDp(widthDp))));
         }
@@ -807,7 +808,8 @@ public class MainActivity extends Activity {
         loadEvents();
         int monthStartReal = HijriCal.toDayNumber(viewYear, viewMonth, 1) - adjust;
         int length = HijriCal.monthLength(viewYear, viewMonth);
-        int offset = HijriCal.weekday(monthStartReal);
+        // the blank cells before the first of the month depend on where his week starts
+        int offset = Week.offset(HijriCal.weekday(monthStartReal), Settings.firstDay(this));
 
         monthTitle.setText(Numerals.apply(HijriCal.hijriMonthName(viewMonth, ar) + " " + viewYear + t(" هـ", " AH")));
 
@@ -2802,7 +2804,7 @@ public class MainActivity extends Activity {
         int from;
         int to;
         if (viewMode == 1) {
-            from = selectedReal - HijriCal.weekday(selectedReal);
+            from = Week.startOfWeek(selectedReal, Settings.firstDay(this));
             to = from + 7;
         } else {
             from = selectedReal;

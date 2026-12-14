@@ -41,6 +41,7 @@ public final class Settings {
     private static final String KEY_CLOUD_FILE = "cloud_file";
     private static final String KEY_RESTORE_DISMISSED_AT = "restore_dismissed_at";
     private static final String KEY_CALENDAR_WRITE = "calendar_write";
+    private static final String KEY_FIRST_DAY = "first_day";
     private static final String KEY_UPDATE_ON = "update_check";
     private static final String KEY_UPDATE_AT = "update_checked_at";
     private static final String KEY_UPDATE_SNOOZED = "update_snoozed";
@@ -222,6 +223,16 @@ public final class Settings {
 
     public static void setBuiltInGreeting(Context context, String key, String greeting) {
         prefs(context).edit().putString("greeting_" + key, greeting == null ? "" : greeting).apply();
+    }
+
+    /** Which weekday the week starts on, Sunday being 0. Saturday unless he says otherwise. */
+    public static int firstDay(Context context) {
+        int day = prefs(context).getInt(KEY_FIRST_DAY, Week.DEFAULT_FIRST);
+        return day < 0 || day > 6 ? Week.DEFAULT_FIRST : day;
+    }
+
+    public static void setFirstDay(Context context, int day) {
+        prefs(context).edit().putInt(KEY_FIRST_DAY, Week.normalise(day)).apply();
     }
 
     /** Whether digits are drawn Arabic-Indic right now: Arabic language with the Arabic choice. */

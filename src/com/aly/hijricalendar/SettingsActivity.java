@@ -268,7 +268,48 @@ public class SettingsActivity extends Activity {
                         rebuild();
                     }
                 })));
+
+        // Which day the week starts on. It changes the month grid's first column and the weekday
+        // header everywhere the week is drawn, and it is remembered across restarts.
+        TextView firstDay = chip(HijriCal.weekdayLabel(Settings.firstDay(this), ar), false);
+        firstDay.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showFirstDayPicker(); }
+        });
+        box.addView(row(R.drawable.ic_set_calendar, t("أول يوم في الأسبوع", "First day of the week"), firstDay));
         return box;
+    }
+
+    /** Every day of the week, Saturday first because that is the default, with his choice marked. */
+    private void showFirstDayPicker() {
+        final int current = Settings.firstDay(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(4), dp(4), dp(4), dp(4));
+        list.setBackgroundColor(CARD);
+        final AlertDialog[] holder = new AlertDialog[1];
+        for (int i = 0; i < 7; i++) {
+            final int day = Week.weekdayAt(Week.DEFAULT_FIRST, i);
+            list.addView(pickerRow(HijriCal.weekdayLabel(day, ar), day == current ? "\u2713" : "",
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            Settings.setFirstDay(SettingsActivity.this, day);
+                            if (holder[0] != null) holder[0].dismiss();
+                            refreshAll();
+                            rebuild();
+                        }
+                    }));
+        }
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(list);
+        int theme = dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+        AlertDialog dialog = new AlertDialog.Builder(this, theme)
+                .setTitle(t("أول يوم في الأسبوع", "First day of the week"))
+                .setView(scroll)
+                .setNegativeButton(t("إلغاء", "Cancel"), null)
+                .create();
+        holder[0] = dialog;
+        dialog.show();
     }
 
     /** Only shown while the app is in Arabic: in English the digits are always Western. */

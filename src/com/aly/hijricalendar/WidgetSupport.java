@@ -134,7 +134,8 @@ public final class WidgetSupport {
                 length = HijriCal.gregToDayNumber(nextYear, nextMonth, 1) - monthStartReal;
                 title = HijriCal.gregMonthName(g[1], ar) + " " + g[0];
             }
-            int offset = HijriCal.weekday(monthStartReal);
+            int first = Settings.firstDay(context);
+            int offset = Week.offset(HijriCal.weekday(monthStartReal), first);
             boolean dark = WidgetTheme.isDark(context);
             int titleColor = dark ? W_INK_D : W_INK_L;
             int headerColor = dark ? W_INK3_D : W_INK3_L;
@@ -146,7 +147,7 @@ public final class WidgetSupport {
             for (int i = 0; i < HEADER_IDS.length; i++) {
                 // two letters, because the month widget is two cells wide by default and a
                 // sixteen-dp column cannot hold a full weekday name
-                month.setTextViewText(HEADER_IDS[i], HijriCal.weekdayNarrow(i, ar));
+                month.setTextViewText(HEADER_IDS[i], HijriCal.weekdayNarrow(Week.weekdayAt(first, i), ar));
                 month.setTextColor(HEADER_IDS[i], headerColor);
             }
             int rowsNeeded = (offset + length + 6) / 7;
