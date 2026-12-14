@@ -96,7 +96,7 @@ public final class WidgetSupport {
             try {
                 int[] ids = manager.getAppWidgetIds(new ComponentName(context, provider));
                 for (int id : ids) {
-                    manager.updateAppWidget(id, build(context, provider));
+                    manager.updateAppWidget(id, build(context, provider, id));
                 }
             } catch (Throwable ignored) { }
         }
@@ -105,10 +105,54 @@ public final class WidgetSupport {
         } catch (Throwable ignored) { }
     }
 
-    /** Never let a bad widget take the launcher down: fall back to a plain label. */
-    static RemoteViews build(Context context, Class<?> provider) {
+    /**
+     * The weekday-header size for this widget: 10sp whenever the cell can hold the widest
+     * header letter, shrinking (to no less than 7sp) when the widget is narrower than that.
+     * Measured from the same face the layout uses, so the letters never clip or widen the grid.
+     */
+    private static float headerSize(Context context, int widgetId, boolean ar, int first) {
+        final float MAX = 10f, MIN = 7f;
+        if (widgetId <= 0) return MAX;
         try {
-            return buildWidget(context, provider);
+            android.os.Bundle o = android.appwidget.AppWidgetManager.getInstance(context)
+                    .getAppWidgetOptions(widgetId);
+            if (o == null) return MAX;
+            int wdp = o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+            if (wdp <= 0) {
+                wdp = o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
+            }
+            if (wdp <= 0) return MAX;
+            // 7dp padding either side, seven equal columns
+            float cellDp = (wdp - 14f) / 7f;
+            if (cellDp <= 0f) return MIN;
+            android.text.TextPaint paint = new android.text.TextPaint();
+            android.graphics.Typeface face = Fonts.arabic(context,
+                    Fonts.face(Settings.fontPair(context)), false);
+            paint.setTypeface(android.graphics.Typeface.create(face,
+                    android.graphics.Typeface.BOLD));
+            paint.setSubpixelText(true);
+            float scaled = context.getResources().getDisplayMetrics().scaledDensity;
+            float density = context.getResources().getDisplayMetrics().density;
+            paint.setTextSize(MAX * scaled);
+            float widestDp = 0f;
+            for (int i = 0; i < 7; i++) {
+                String letter = HijriCal.weekdayInitial(Week.weekdayAt(first, i), ar);
+                if (letter == null) continue;
+                widestDp = Math.max(widestDp, paint.measureText(letter) / density);
+            }
+            if (widestDp <= cellDp || widestDp <= 0f) return MAX;
+            float size = MAX * (cellDp / widestDp);
+            size = Math.max(MIN, Math.min(MAX, Math.round(size * 2f) / 2f));
+            return size;
+        } catch (Throwable ignored) {
+            return MAX;
+        }
+    }
+
+    /** Never let a bad widget take the launcher down: fall back to a plain label. */
+    static RemoteViews build(Context context, Class<?> provider, int widgetId) {
+        try {
+            return buildWidget(context, provider, widgetId);
         } catch (Throwable error) {
             RemoteViews fallback = new RemoteViews(context.getPackageName(), R.layout.widget_strip_s0);
             fallback.setTextViewText(R.id.w_line, "SH-Calendar");
@@ -116,7 +160,7 @@ public final class WidgetSupport {
         }
     }
 
-    static RemoteViews buildWidget(Context context, Class<?> provider) {
+    static RemoteViews buildWidget(Context context, Class<?> provider, int widgetId) {
         boolean ar = Settings.isArabic(context);
         int adjust = Settings.adjust(context);
         int layout = layoutFor(provider, Settings.style(context),
@@ -173,21 +217,35 @@ public final class WidgetSupport {
                     dark ? R.drawable.widget_bg_dark : R.drawable.widget_bg);
             month.setTextViewText(R.id.w_title, Numerals.apply(title));
             month.setTextColor(R.id.w_title, titleColor);
-            // the month name sits at the leading edge of the card, as it does on the phone
-            month.setInt(R.id.w_title, "setGravity",
-                    (ar ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
+            // the month name sits at the leading edge of the card, as it does on the phone.
+            // TextView.setGravity only became callable from RemoteViews in Android 12: on an
+            // older launcher the action throws and the whole widget shows "Problem loading
+            // widget", so there the title keeps the centered gravity of the layout.
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                month.setInt(R.id.w_title, "setGravity",
+                        (ar ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
+            }
             // The labels come from his language setting, never from the phone: the widget has to
             // read like the rest of the app. The launcher lays the row out in the phone's own
             // direction, so when the two disagree the columns are flipped here.
-            boolean hostRightToLeft = context.getResources().getConfiguration().getLayoutDirection()
-                    == View.LAYOUT_DIRECTION_RTL;
+            // the host is the launcher, which lays the row out in the phone's own direction, not
+            // the app's: the app's own config says RTL whenever the app is in Arabic, which would
+            // make the comparison always agree and leave the grid running the wrong way round on
+            // a phone set to another language
+            boolean hostRightToLeft = android.content.res.Resources.getSystem()
+                    .getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
             boolean mirrored = hostRightToLeft != ar;
+            // At the 110dp minimum a cell is about 13.7dp wide and an Arabic two-letter
+            // header does not fit at 10sp, so the letters shrink to fit the cell they own.
+            float headerSp = headerSize(context, widgetId, ar, first);
             for (int i = 0; i < HEADER_IDS.length; i++) {
                 // one letter per column, the way Apple's month widget does it
                 int slot = Week.visualColumn(i, mirrored);
                 month.setTextViewText(HEADER_IDS[slot],
                         HijriCal.weekdayInitial(Week.weekdayAt(first, i), ar));
                 month.setTextColor(HEADER_IDS[slot], headerColor);
+                month.setTextViewTextSize(HEADER_IDS[slot],
+                        android.util.TypedValue.COMPLEX_UNIT_SP, headerSp);
             }
             int rowsNeeded = (offset + length + 6) / 7;
             for (int r = 0; r < ROW_IDS.length; r++) {
