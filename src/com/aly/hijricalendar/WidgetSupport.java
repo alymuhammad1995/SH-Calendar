@@ -149,31 +149,32 @@ public final class WidgetSupport {
         }
     }
 
-    /** Sizes of the fixed-size today circle; each has its own drawable under res/drawable-v23. */
+    /** Sizes of the fixed-size today circle; each has its own centred bitmap drawable. */
     private static final int[] TODAY_SIZES = {13, 16, 18, 21, 24, 28, 32};
     private static final int[] TODAY_DRAWABLES = {
-            R.drawable.widget_today_red_13, R.drawable.widget_today_red_16,
-            R.drawable.widget_today_red_18, R.drawable.widget_today_red_21,
-            R.drawable.widget_today_red_24, R.drawable.widget_today_red_28,
-            R.drawable.widget_today_red_32
+            R.drawable.widget_today_round_13, R.drawable.widget_today_round_16,
+            R.drawable.widget_today_round_18, R.drawable.widget_today_round_21,
+            R.drawable.widget_today_round_24, R.drawable.widget_today_round_28,
+            R.drawable.widget_today_round_32
     };
+    /** Middle of the ladder, used when the launcher has not told us the widget's size. */
+    private static final int TODAY_DEFAULT = R.drawable.widget_today_round_18;
 
     /**
      * The today circle for this widget: the largest fixed size that still fits the cell it sits
-     * in, so the marker stays a circle at every widget size and every row height. Layer-list
-     * sizing needs Android 6, so older launchers keep the plain oval background.
+     * in, so the marker stays a circle at every widget size and every row height. Each size is a
+     * bitmap drawn at its own size and centred in the cell, which works on every Android version
+     * the app supports, Android 5 included.
      */
     private static int todayMarker(Context context, int widgetId, int rows) {
-        if (widgetId <= 0 || android.os.Build.VERSION.SDK_INT < 23) {
-            return R.drawable.widget_today_red;
-        }
+        if (widgetId <= 0) return TODAY_DEFAULT;
         try {
             android.os.Bundle o = android.appwidget.AppWidgetManager.getInstance(context)
                     .getAppWidgetOptions(widgetId);
-            if (o == null) return R.drawable.widget_today_red;
+            if (o == null) return TODAY_DEFAULT;
             int wdp = o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
             int hdp = o.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-            if (wdp <= 0) return R.drawable.widget_today_red;
+            if (wdp <= 0) return TODAY_DEFAULT;
             // 7dp padding either side, seven columns; the header and title take about 54dp
             float cellW = (wdp - 14f) / 7f;
             float cellH = hdp > 0 ? (hdp - 54f) / Math.max(1, rows) : cellW;
@@ -184,7 +185,7 @@ public final class WidgetSupport {
             }
             return TODAY_DRAWABLES[best];
         } catch (Throwable ignored) {
-            return R.drawable.widget_today_red;
+            return TODAY_DEFAULT;
         }
     }
 

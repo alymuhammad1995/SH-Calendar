@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- today's marker: the circle is drawn at its own size and centred in the cell, never
+     stretched to the cell's bounds, which is what turned it into an oval in a tall row.
+     A bitmap with centre gravity does this on every Android version the app supports. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="center"
+    android:src="@drawable/today_circle_18" />
