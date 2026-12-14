@@ -83,8 +83,9 @@ public final class UpdateCheck {
                             Settings.setUpdateCheckedAt(app, System.currentTimeMillis());
                             Settings.setUpdateCheckedVersion(app, current);
                         }
-                        boolean report = Update.reports(version, current,
-                                Settings.updateSnoozed(app), manual);
+                        // every open is told about a newer version until it is installed; the
+                        // only question left is whether the server named one at all
+                        boolean report = Update.reports(version, current);
                         // the finding is kept, not just shown: a dialog can not outlive the screen
                         // it was shown on, and every screen here rebuilds itself at some point
                         if (report) Settings.setUpdateOffered(app, version, link);
@@ -128,12 +129,11 @@ public final class UpdateCheck {
 
     /**
      * The in-app notice, the same two answers wherever it is shown: "update now" opens the release
-     * page in the browser, and "later" stops this version from asking again so a person who does
-     * not want it now is not asked every day. The next version asks once more.
+     * page in the browser, and "later" closes it for now. Neither answer forgets the finding, so
+     * the notice is up again the next time the app is opened, until the update is installed.
      *
      * Returns the dialog, so the screen that showed it can wait for the answer before doing
-     * anything that would replace it. Either answer clears the remembered offer; a notice that is
-     * taken away without an answer leaves the offer standing, and the screen puts it back.
+     * anything that would replace it.
      */
     public static android.app.AlertDialog prompt(final android.app.Activity activity, final String version, final String link) {
         if (activity == null || activity.isFinishing()) return null;
@@ -153,7 +153,6 @@ public final class UpdateCheck {
                 .setPositiveButton(ar ? "حدّث الآن" : "Update now",
                         new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface dialog, int which) {
-                                Settings.clearUpdateOffered(activity);
                                 try {
                                     activity.startActivity(new android.content.Intent(
                                             android.content.Intent.ACTION_VIEW,
@@ -166,8 +165,8 @@ public final class UpdateCheck {
                 .setNegativeButton(ar ? "لاحقاً" : "Later",
                         new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface dialog, int which) {
-                                Settings.setUpdateSnoozed(activity, version);
-                                Settings.clearUpdateOffered(activity);
+                                // only this screen goes quiet: the offer stands, so the next app
+                                // start puts the notice up again until the update is installed
                             }
                         })
                 .create();

@@ -46,7 +46,6 @@ public final class Settings {
     private static final String KEY_UPDATE_ON = "update_check";
     private static final String KEY_UPDATE_AT = "update_checked_at";
     private static final String KEY_UPDATE_CHECKED_VERSION = "update_checked_version";
-    private static final String KEY_UPDATE_SNOOZED = "update_snoozed";
     private static final String KEY_UPDATE_OFFERED = "update_offered";
     private static final String KEY_UPDATE_OFFERED_LINK = "update_offered_link";
 
@@ -219,16 +218,6 @@ public final class Settings {
     public static void setUpdateCheckedVersion(Context context, String version) {
         prefs(context).edit().putString(KEY_UPDATE_CHECKED_VERSION,
                 version == null ? "" : version).apply();
-    }
-
-    /** The version he said "later" to, so it does not ask again until a newer one appears. */
-    public static String updateSnoozed(Context context) {
-        String version = prefs(context).getString(KEY_UPDATE_SNOOZED, "");
-        return version == null ? "" : version;
-    }
-
-    public static void setUpdateSnoozed(Context context, String version) {
-        prefs(context).edit().putString(KEY_UPDATE_SNOOZED, version == null ? "" : version).apply();
     }
 
     /**

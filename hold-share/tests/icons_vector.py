@@ -20,6 +20,15 @@ glyphs = font.getGlyphSet()
 hmtx = font['hmtx']
 VIEW = 108.0   # the adaptive foreground's own size, dp
 SAFE = 18.0    # the inset that centres the 72dp design inside the 108dp layer
+
+# The two moving parts, sized against the 72dp design box (18..90 in the 108dp view). The day name
+# and the number were both too small for the icon to read at a glance: the number was a third of
+# the box. They are now a little under half the box for the number and a seventh for the name, with
+# the block centred in the safe area, so nothing moves towards the rounded corners.
+WORD_SIZE = 10.5
+WORD_BASELINE = 41.8
+NUM_SIZE = 33.0
+NUM_BASELINE = 73.8
 WORDS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 
 
@@ -59,19 +68,19 @@ def vector(path, color, view, width_dp, height_dp):
 # The adaptive foreground: 108dp, the 72dp design centred inside it.
 for word in WORDS:
     open('res/drawable/ic_vword_%s.xml' % word.lower(), 'w', encoding='utf-8').write(
-        vector(path_in(108, word, 7.0, 27.0 + SAFE), '#FFFF3B30', 108, 108, 108))
+        vector(path_in(108, word, WORD_SIZE, WORD_BASELINE), '#FFFF3B30', 108, 108, 108))
 for day in range(1, 32):
     open('res/drawable/ic_vnum_%02d.xml' % day, 'w', encoding='utf-8').write(
-        vector(path_in(108, str(day), 24.0, 50.0 + SAFE), '#FF000000', 108, 108, 108))
+        vector(path_in(108, str(day), NUM_SIZE, NUM_BASELINE), '#FF000000', 108, 108, 108))
 
 # The pre-Android-8 icon: the same design on a 48dp tile, one to one with the legacy icon size,
 # so nothing is scaled there either.
 LEGACY = 48.0 / 72.0
 for word in WORDS:
     open('res/drawable/ic_lword_%s.xml' % word.lower(), 'w', encoding='utf-8').write(
-        vector(path_in(48, word, 7.0 * LEGACY, 27.0 * LEGACY), '#FFFF3B30', 48, 48, 48))
+        vector(path_in(48, word, WORD_SIZE * LEGACY, WORD_BASELINE * LEGACY), '#FFFF3B30', 48, 48, 48))
 for day in range(1, 32):
     open('res/drawable/ic_lnum_%02d.xml' % day, 'w', encoding='utf-8').write(
-        vector(path_in(48, str(day), 24.0 * LEGACY, 50.0 * LEGACY), '#FF000000', 48, 48, 48))
+        vector(path_in(48, str(day), NUM_SIZE * LEGACY, NUM_BASELINE * LEGACY), '#FF000000', 48, 48, 48))
 
 print('wrote 7 day names and 31 numerals, twice: 108dp adaptive and 48dp legacy')

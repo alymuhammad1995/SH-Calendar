@@ -117,6 +117,8 @@ public class MainActivity extends Activity {
     private boolean countryPrompted;
     private boolean restoreOffered;
     private AlertDialog updateDialog;
+    /** This screen has already put the update notice up: a fresh start asks again, a resume does not. */
+    private boolean updateAnswered;
     /** Whether this screen is actually in front, so a dialog shown on it will be seen. */
     private boolean resumed;
 
@@ -2489,7 +2491,7 @@ public class MainActivity extends Activity {
         String offered = Settings.updateOffered(this);
         if (offered.length() > 0) {
             if (Settings.updateCheck(this)
-                    && Update.shouldOffer(offered, UpdateCheck.versionName(this), Settings.updateSnoozed(this))) {
+                    && Update.shouldOffer(offered, UpdateCheck.versionName(this))) {
                 showUpdateNotice(offered, Settings.updateOfferedLink(this));
             } else {
                 // he has updated, or said later to it: there is nothing left to offer
@@ -2528,9 +2530,14 @@ public class MainActivity extends Activity {
      * while he is elsewhere leaves the offer standing, and the next resume puts it up.
      */
     private void showUpdateNotice(String version, String link) {
-        if (!resumed || isFinishing()) return;
+        if (!resumed || isFinishing() || updateAnswered) return;
         if (updateDialog != null && updateDialog.isShowing()) return;
         updateDialog = UpdateCheck.prompt(this, version, link);
+        if (updateDialog != null) {
+            updateDialog.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+                public void onDismiss(android.content.DialogInterface dialog) { updateAnswered = true; }
+            });
+        }
     }
 
     private View searchCard() {

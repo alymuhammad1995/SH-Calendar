@@ -26,12 +26,13 @@ public final class WidgetPreviews {
     static final int CARD = 0xFFFFFFFF, BG = 0xFFF7F4F2;
     static final String OUT = "res/drawable-nodpi/";
 
-    static Font arabic;
+    static Font arabic, arabicBold;
     static int today;
 
     public static void main(String[] args) throws Exception {
         Numerals.setArabicIndic(true);
         arabic = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/noto_ar_regular.ttf"));
+        arabicBold = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/noto_ar_bold.ttf"));
         today = HijriCal.gregToDayNumber(2026, 12, 14);
         month("widget_preview_month.png", false, 960, 56);
         month("widget_preview_month_greg.png", true, 960, 56);
@@ -85,7 +86,7 @@ public final class WidgetPreviews {
         g.drawString(shown, size - pad - fm.stringWidth(shown), pad + fm.getAscent());
 
         int headerTop = pad + (int) (76 * k);
-        g.setFont(arabic.deriveFont((float) (30 * k)));
+        g.setFont(arabicBold.deriveFont((float) (33 * k)));
         fm = g.getFontMetrics();
         g.setColor(new Color(INK3));
         for (int i = 0; i < 7; i++) {

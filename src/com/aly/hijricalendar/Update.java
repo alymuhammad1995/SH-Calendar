@@ -63,29 +63,20 @@ public final class Update {
     }
 
     /**
-     * Whether a version that was already found should still be put in front of him. It has to be
-     * newer than what is installed, and it must not be one he already answered "later" to; a
-     * version newer than that one is offered again. This is what lets the notice be remembered
-     * instead of lost when the screen it was on is rebuilt underneath it.
+     * Whether a version that was already found should still be put in front of him: it has to be
+     * newer than what is installed. Nothing else silences it - the notice is meant to appear on
+     * every app start until the update is actually installed, so "later" only closes it for that
+     * screen. This is also what lets the notice be remembered instead of lost when the screen it
+     * was on is rebuilt underneath it.
      */
-    public static boolean shouldOffer(String offered, String current, String snoozed) {
+    public static boolean shouldOffer(String offered, String current) {
         if (offered == null || offered.length() == 0) return false;
-        if (!isNewer(offered, current)) return false;
-        if (snoozed == null || snoozed.length() == 0) return true;
-        return compare(offered, snoozed) > 0;
+        return isNewer(offered, current);
     }
 
-    /**
-     * What a check reports back, as opposed to what it may put in front of him by itself.
-     *
-     * The two questions are not the same, and folding them into one is what made a manual check
-     * tell him he was on the latest version while a newer one was published: "later" silences the
-     * quiet prompt, it does not make the update stop existing. A check he asked for reports any
-     * newer version, snoozed or not.
-     */
-    public static boolean reports(String version, String current, String snoozed, boolean manual) {
-        if (!isNewer(version, current)) return false;
-        return manual || shouldOffer(version, current, snoozed);
+    /** What a check reports back: any version newer than the one installed. */
+    public static boolean reports(String version, String current) {
+        return isNewer(version, current);
     }
 
     /** Whether enough time has passed since the last check. */

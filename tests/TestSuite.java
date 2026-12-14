@@ -87,34 +87,20 @@ public class TestSuite {
         check("the first check on a fresh install is due",
                 Update.dueFor(0L, "", "2.16.10", 1000L), "");
 
-        // The notice is remembered while it is unanswered, so these are the rules that decide
-        // whether it comes back after the screen it was on was rebuilt.
-        check("an unanswered newer version is offered", Update.shouldOffer("2.16.10", "2.16.9", ""), "");
-        check("a version already installed is not offered", !Update.shouldOffer("2.16.9", "2.16.9", ""), "");
-        check("an older offer is dropped after updating", !Update.shouldOffer("2.16.9", "2.16.10", ""), "");
-        check("nothing offered is never offered", !Update.shouldOffer("", "2.16.9", ""), "");
-        check("a null offer is never offered", !Update.shouldOffer(null, "2.16.9", null), "");
-        check("the version he said later to is not offered again",
-                !Update.shouldOffer("2.16.10", "2.16.9", "2.16.10"), "");
-        check("a version newer than the one he put off is offered",
-                Update.shouldOffer("2.17", "2.16.9", "2.16.10"), "");
-        check("saying later to an older one does not silence a newer one",
-                Update.shouldOffer("2.16.10", "2.16.9", "2.16.8"), "");
+        // The notice is remembered while it is unanswered, and it keeps coming back until the
+        // update is installed: only the installed version can silence it.
+        check("an unanswered newer version is offered", Update.shouldOffer("2.16.10", "2.16.9"), "");
+        check("a version already installed is not offered", !Update.shouldOffer("2.16.9", "2.16.9"), "");
+        check("an older offer is dropped after updating", !Update.shouldOffer("2.16.9", "2.16.10"), "");
+        check("nothing offered is never offered", !Update.shouldOffer("", "2.16.9"), "");
+        check("a null offer is never offered", !Update.shouldOffer(null, "2.16.9"), "");
+        check("a version still newer than the phone's is offered on every start",
+                Update.shouldOffer("2.16.10", "2.16.9"), "");
 
-        // What a check reports is not the same as what it may prompt about. "Later" silences the
-        // quiet prompt; it never turns a published update into "you are on the latest version".
-        check("a manual check reports a version he put off",
-                Update.reports("2.16.12", "2.16.11", "2.16.12", true), "");
-        check("a manual check reports a version newer than the one he put off",
-                Update.reports("2.16.13", "2.16.11", "2.16.12", true), "");
-        check("the quiet check stays quiet about the version he put off",
-                !Update.reports("2.16.12", "2.16.11", "2.16.12", false), "");
-        check("the quiet check reports a newer version than the one he put off",
-                Update.reports("2.16.13", "2.16.11", "2.16.12", false), "");
-        check("a manual check does not report the version he is on",
-                !Update.reports("2.16.11", "2.16.11", "", true), "");
-        check("a manual check does not report an older version",
-                !Update.reports("2.16.10", "2.16.11", "", true), "");
+        check("a check reports a newer version", Update.reports("2.16.12", "2.16.11"), "");
+        check("a check reports a much newer version", Update.reports("2.17", "2.16.11"), "");
+        check("a check does not report the version he is on", !Update.reports("2.16.11", "2.16.11"), "");
+        check("a check does not report an older version", !Update.reports("2.16.10", "2.16.11"), "");
     }
 
     /**
