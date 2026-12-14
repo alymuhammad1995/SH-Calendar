@@ -28,8 +28,8 @@ public final class HomePreview {
 
     public static void main(String[] args) throws Exception {
         Numerals.setArabicIndic(true);
-        plex = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/plex_ar_regular.ttf"));
-        plexBold = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/plex_ar_bold.ttf"));
+        plex = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/noto_ar_regular.ttf"));
+        plexBold = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/noto_ar_bold.ttf"));
         interBold = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/inter_bold.ttf"));
         today = HijriCal.gregToDayNumber(2026, 12, 14);
         render("/downloads/home-21614.png", false);
@@ -65,7 +65,7 @@ public final class HomePreview {
         int y = px(PAGE_TOP_DP);
 
         // ---- title block: the name, the line under it, the settings chip at the other edge
-        g.setFont(plexBold.deriveFont(26f * SCALE));
+        g.setFont(interBold.deriveFont(26f * SCALE));
         FontMetrics fm = g.getFontMetrics();
         g.setColor(new Color(INK));
         g.drawString("SH-Calendar", right - fm.stringWidth("SH-Calendar"), y + fm.getAscent());

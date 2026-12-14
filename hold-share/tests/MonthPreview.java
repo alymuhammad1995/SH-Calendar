@@ -24,7 +24,7 @@ public final class MonthPreview {
     public static void main(String[] args) throws Exception {
         Numerals.setArabicIndic(true);
         // the face the app ships now: IBM Plex Sans Arabic, bundled under the SIL Open Font License
-        arabic = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/plex_ar_regular.ttf"));
+        arabic = Font.createFont(Font.TRUETYPE_FONT, new File("res/font/noto_ar_regular.ttf"));
         latin = Font.createFont(Font.TRUETYPE_FONT,
                 new File("/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"));
 

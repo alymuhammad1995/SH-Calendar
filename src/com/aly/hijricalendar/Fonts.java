@@ -152,6 +152,36 @@ public final class Fonts {
         return latin(context, pair, bold ? 2 : 0);
     }
 
+    /** True when the text has Arabic letters in it, and so needs the Arabic face. */
+    public static boolean hasArabic(String text) {
+        if (text == null) return true;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= 0x0600 && c <= 0x06FF) || (c >= 0x0750 && c <= 0x077F)
+                    || (c >= 0xFB50 && c <= 0xFEFF)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The typeface for a line of text.
+     *
+     * The Arabic families carry no Latin letters - Noto Sans Arabic has none at all - so a Latin
+     * line on an Arabic screen would fall back to the phone's own font and read as a different
+     * voice. A line with no Arabic in it is drawn in the pairing's Latin face instead.
+     */
+    public static Typeface ofText(Context context, String text, boolean bold, int weight, int style) {
+        if (style != 2 && available() && Settings.isArabic(context) && !hasArabic(text)) {
+            int pair = Settings.fontPair(context);
+            int which = (bold || weight == 2) ? 2 : (weight == 1 ? 1 : (style == 1 ? 3 : 0));
+            Typeface latin = latin(context, pair, which);
+            if (latin != null) return latin;
+        }
+        return of(context, bold, weight, style);
+    }
+
     /**
      * The typeface for a line: his font style first (serif stays the phone's own), then the bold
      * flag and his weight setting, then the pairing he picked, which decides both families.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Traced from the original artwork by hold-share/tests/trace_icons.py; a vector, so
+     it is the same shape at any density. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#FF4E8F80" android:pathData="M42.00 10.77 L45.00 10.47 L46.12 11.00 L39.75 18.00 L37.75 21.00 L33.76 29.00 L31.54 38.00 L31.54 48.00 L33.76 57.00 L37.75 65.00 L40.52 69.00 L46.00 74.48 L50.00 77.25 L56.00 80.24 L62.00 81.78 L63.81 83.00 L63.00 84.12 L60.00 85.23 L55.00 86.45 L52.00 86.50 L47.00 86.45 L39.00 84.23 L33.00 81.24 L28.00 77.47 L25.00 74.34 L20.72 68.00 L17.77 62.00 L15.55 53.00 L15.77 42.00 L17.77 34.00 L21.76 26.00 L25.53 21.00 L28.66 18.00 L33.00 14.76 L39.00 11.77 L42.00 10.77 Z" />
+</vector>

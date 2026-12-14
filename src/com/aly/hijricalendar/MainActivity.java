@@ -3172,7 +3172,7 @@ public class MainActivity extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, Layouts.scaled(sizeSp, widthDp));
         t.setTextColor(color);
         int weight = Settings.weight(this);
-        t.setTypeface(Fonts.of(this, bold, weight, style));
+        t.setTypeface(Fonts.ofText(this, value, bold, weight, style));
         t.setTextDirection(ar ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
         return t;
     }

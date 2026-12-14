@@ -100,7 +100,8 @@ public class AboutActivity extends Activity {
         card.setGravity(Gravity.CENTER_HORIZONTAL);
 
         ImageView mark = new ImageView(this);
-        mark.setImageResource(R.mipmap.ic_launcher);
+        // the mark is a vector, so it is sharp at any size the card asks for
+        mark.setImageResource(R.drawable.ic_logo);
         LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(64), dp(64));
         markParams.setMargins(0, dp(4), 0, dp(10));
         card.addView(mark, markParams);
@@ -241,8 +242,7 @@ public class AboutActivity extends Activity {
         view.setTextColor(color);
         int weight = Settings.weight(this);
         int style = Settings.style(this);
-        Typeface base = Fonts.of(this, false, weight, style);
-        view.setTypeface(bold || weight == 2 ? Fonts.of(this, true, weight, style) : base);
+        view.setTypeface(Fonts.ofText(this, value == null ? null : value.toString(), bold, weight, style));
         return view;
     }
 

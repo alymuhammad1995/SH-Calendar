@@ -2,14 +2,11 @@ package com.aly.hijricalendar;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
-import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 
 /**
@@ -22,18 +19,17 @@ import android.view.View;
 public class ShareCardView extends View implements ShareCard.Painter {
 
     private ShareCard.Layout layout;
-    private final Bitmap mask;
+    private final Drawable mask;
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint.FontMetrics metrics = new Paint.FontMetrics();
-    private final RectF dest = new RectF();
 
     public ShareCardView(Context context) {
         super(context);
-        mask = BitmapFactory.decodeResource(context.getResources(), R.drawable.card_crescent);
+        // a vector, not a bitmap: the crescent is drawn up to nearly half the card's width, which on
+        // a high-density screen is far larger than any raster that would be worth carrying
+        mask = context.getDrawable(R.drawable.card_crescent);
         fillPaint.setStyle(Paint.Style.FILL);
-        maskPaint.setFilterBitmap(true);
     }
 
     public void setLayout(ShareCard.Layout value) {
@@ -77,7 +73,12 @@ public class ShareCardView extends View implements ShareCard.Painter {
     // ---------- the painter
 
     private Paint font(float sizePx, boolean bold) {
-        textPaint.setTypeface(Fonts.of(getContext(), bold, Settings.weight(getContext()),
+        return font(sizePx, bold, null);
+    }
+
+    /** The paint for one line: the face is picked from the text, so a Latin line keeps Latin. */
+    private Paint font(float sizePx, boolean bold, String text) {
+        textPaint.setTypeface(Fonts.ofText(getContext(), text, bold, Settings.weight(getContext()),
                 Settings.style(getContext())));
         textPaint.setTextSize(sizePx);
         textPaint.setAntiAlias(true);
@@ -86,7 +87,7 @@ public class ShareCardView extends View implements ShareCard.Painter {
 
     public float measure(String text, float sizePx, boolean bold) {
         if (text == null || text.length() == 0) return 0f;
-        return font(sizePx, bold).measureText(text);
+        return font(sizePx, bold, text).measureText(text);
     }
 
     public float capHeight(float sizePx, boolean bold) {
@@ -96,7 +97,7 @@ public class ShareCardView extends View implements ShareCard.Painter {
 
     public void text(String value, float x, float baseline, float sizePx, boolean bold, int colour, int align) {
         if (value == null || value.length() == 0) return;
-        Paint paint = font(sizePx, bold);
+        Paint paint = font(sizePx, bold, value);
         paint.setColor(colour);
         paint.setTextAlign(align == ShareCard.CENTER ? Paint.Align.CENTER
                 : (align == ShareCard.RIGHT ? Paint.Align.RIGHT : Paint.Align.LEFT));
@@ -111,10 +112,11 @@ public class ShareCardView extends View implements ShareCard.Painter {
     public void crescent(float centreX, float centreY, float width, int colour) {
         if (width <= 0 || canvas == null) return;
         if (mask != null) {
-            float height = width * (mask.getHeight() / (float) mask.getWidth());
-            dest.set(centreX - width / 2f, centreY - height / 2f, centreX + width / 2f, centreY + height / 2f);
-            maskPaint.setColorFilter(new PorterDuffColorFilter(colour, PorterDuff.Mode.SRC_IN));
-            canvas.drawBitmap(mask, null, dest, maskPaint);
+            float height = width * (mask.getIntrinsicHeight() / (float) mask.getIntrinsicWidth());
+            mask.setBounds(Math.round(centreX - width / 2f), Math.round(centreY - height / 2f),
+                    Math.round(centreX + width / 2f), Math.round(centreY + height / 2f));
+            mask.setTint(colour);
+            mask.draw(canvas);
             return;
         }
         // The shape is drawn as geometry when the mask cannot be decoded, so a missing asset can

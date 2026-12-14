@@ -1280,8 +1280,7 @@ public class SettingsActivity extends Activity {
         view.setTextColor(color);
         int weight = Settings.weight(this);
         int style = Settings.style(this);
-        Typeface base = Fonts.of(this, false, weight, style);
-        view.setTypeface(bold || weight == 2 ? Fonts.of(this, true, weight, style) : base);
+        view.setTypeface(Fonts.ofText(this, value, bold, weight, style));
         return view;
     }
 

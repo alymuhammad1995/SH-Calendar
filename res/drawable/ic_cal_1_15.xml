@@ -6,6 +6,6 @@
             <corners android:radius="22dp" />
         </shape>
     </item>
-    <item android:drawable="@drawable/ic_word_mon" android:gravity="center" />
-    <item android:drawable="@drawable/ic_num_15" android:gravity="center" />
+    <item android:drawable="@drawable/ic_lword_mon" android:gravity="center" />
+    <item android:drawable="@drawable/ic_lnum_15" android:gravity="center" />
 </layer-list>
