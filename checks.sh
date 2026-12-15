@@ -27,5 +27,15 @@ for NAME in ReminderReceiver ReminderBootReceiver BackupReceiver UpdateReceiver;
   $BT/aapt2 dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -q "\"\.$NAME\"" \
     || { echo "the apk does not declare .$NAME, so its work never runs"; exit 1; }
 done
+# The row shows one icon, on the left. A large icon is the second one, on the right, so the built
+# dex is read back here rather than the source: no call to setLargeIcon and no picture style may
+# survive in the artifact.
+if unzip -p "$APK" classes.dex | grep -aq "setLargeIcon"; then
+  echo "the apk still calls setLargeIcon, so a second icon is drawn on the right"; exit 1
+fi
+if unzip -p "$APK" classes.dex | grep -aq "BigPictureStyle"; then
+  echo "the apk still uses a picture style"; exit 1
+fi
+echo "one icon in the row: no setLargeIcon and no picture style in the apk"
 echo "reminder, backup and update receivers are in the apk"
 echo "all checks passed"

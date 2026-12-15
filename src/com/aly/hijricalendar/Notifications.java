@@ -36,6 +36,10 @@ public final class Notifications {
     /**
      * The mark on every notification, on every channel: the app's own icon, not a bell. A small
      * icon is drawn as a silhouette, so it is the launcher's shape in one colour.
+     *
+     * <p>It is the only icon in the row. Since 2.16.35 the builders set no large icon and no
+     * picture style, so nothing is drawn on the right of a notification: the row is the app's
+     * mark on the left and the text beside it.
      */
     private static final int SMALL_ICON = R.drawable.ic_stat_sh;
 
@@ -85,7 +89,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, BACKUP_CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(title == null || title.length() == 0
                             ? (ar ? "النسخة الاحتياطية وقفت" : "The backup stopped") : title)
                     .setContentText(ar ? "افتح الإعدادات ووصّل الحساب تاني عشان النسخة ترجع."
@@ -137,7 +141,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, UPDATE_CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(title)
                     .setContentText(body)
                     .setOnlyAlertOnce(true)
@@ -157,23 +161,6 @@ public final class Notifications {
      * instead. Handing them the card itself means both ways end up showing the mark the home
      * screen shows, and neither way can reach a launcher icon the phone cached years ago.
      */
-    static android.graphics.Bitmap appIcon(Context context) {
-        try {
-            // the notification's own card, not the launcher resource: a phone that kept an older
-            // launcher icon cached cannot reach this one
-            android.graphics.drawable.Drawable drawable =
-                    context.getResources().getDrawable(R.drawable.ic_notif_card);
-            int size = Math.max(96, Math.round(48 * context.getResources().getDisplayMetrics().density));
-            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(size, size,
-                    android.graphics.Bitmap.Config.ARGB_8888);
-            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
-            drawable.setBounds(0, 0, size, size);
-            drawable.draw(canvas);
-            return bitmap;
-        } catch (Throwable error) {
-            return null;
-        }
-    }
 
     /** Whether the phone will actually show the app's notifications right now. */
     public static boolean allowed(Context context) {
@@ -220,7 +207,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(title)
                     .setContentText(late)
                     .setStyle(new Notification.BigTextStyle().bigText(late + "\n" + lines))
@@ -258,7 +245,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(item.title.length() == 0 ? (ar ? "موعد" : "Event") : item.title)
                     .setContentText(Phrases.join(ar, when, date))
                     .setStyle(new Notification.BigTextStyle().bigText(Phrases.join(ar, when, date)))
@@ -298,7 +285,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(ar ? "تحذف «" + name + "»؟" : "Delete \"" + name + "\"?")
                     .setContentText(ar ? "هيتشال من التقويم اللي هو فيه، ومعاه تنبيهه."
                             : "It is removed from the calendar it is in, and so is its reminder.")
@@ -341,7 +328,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(name.length() == 0 ? (ar ? "مفيش حذف" : "Nothing was deleted")
                             : name + " — " + (ar ? "مفيش حذف" : "nothing was deleted"))
                     .setContentText(message)
@@ -392,7 +379,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(name)
                     .setContentText(Phrases.join(ar, when, date))
                     .setStyle(new Notification.BigTextStyle().bigText(Phrases.join(ar, when, date)))
