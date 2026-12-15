@@ -48,6 +48,7 @@ public final class Settings {
     private static final String KEY_UPDATE_CHECKED_VERSION = "update_checked_version";
     private static final String KEY_UPDATE_OFFERED = "update_offered";
     private static final String KEY_UPDATE_OFFERED_LINK = "update_offered_link";
+    private static final String KEY_UPDATE_OFFERED_ASSET = "update_offered_asset";
 
     private Settings() {}
 
@@ -239,16 +240,27 @@ public final class Settings {
         return link == null ? "" : link;
     }
 
-    public static void setUpdateOffered(Context context, String version, String link) {
+    /**
+     * The APK the offer came with, so "update now" can fetch it instead of sending him to a page.
+     * Empty when the answer carried no asset, and the notice then falls back to the release page.
+     */
+    public static String updateOfferedAsset(Context context) {
+        String asset = prefs(context).getString(KEY_UPDATE_OFFERED_ASSET, "");
+        return asset == null ? "" : asset;
+    }
+
+    public static void setUpdateOffered(Context context, String version, String link, String asset) {
         prefs(context).edit()
                 .putString(KEY_UPDATE_OFFERED, version == null ? "" : version)
                 .putString(KEY_UPDATE_OFFERED_LINK, link == null ? "" : link)
+                .putString(KEY_UPDATE_OFFERED_ASSET, asset == null ? "" : asset)
                 .apply();
     }
 
     /** Called once he has answered the notice either way, so it is not shown again. */
     public static void clearUpdateOffered(Context context) {
-        prefs(context).edit().remove(KEY_UPDATE_OFFERED).remove(KEY_UPDATE_OFFERED_LINK).apply();
+        prefs(context).edit().remove(KEY_UPDATE_OFFERED).remove(KEY_UPDATE_OFFERED_LINK)
+                .remove(KEY_UPDATE_OFFERED_ASSET).apply();
     }
 
     /**

@@ -82,6 +82,43 @@ public class TestSuite {
         check("a 404 is not a refusal", !Update.rateLimited(404, null, null), "");
         check("a refusal is not read as a version", Update.versionIn("").length() == 0, "");
 
+        // The update installs from inside the app, so the release's own file has to be found in the
+        // document, and the file that arrives has to be checked rather than trusted.
+        String release = "{\"tag_name\":\"2.17.0\",\"html_url\":\"https://github.com/x/y/releases/tag/2.17.0\","
+                + "\"assets\":[{\"name\":\"notes.txt\",\"browser_download_url\":\"https://github.com/x/y/releases/download/2.17.0/notes.txt\"},"
+                + "{\"name\":\"app.apk\",\"browser_download_url\":\"https://github.com/x/y/releases/download/2.17.0/app.apk\"}]}";
+        check("the release's APK is found among its assets",
+                Update.assetIn(release).equals("https://github.com/x/y/releases/download/2.17.0/app.apk"),
+                Update.assetIn(release));
+        check("a release with no APK offers no file",
+                Update.assetIn("{\"assets\":[{\"browser_download_url\":\"https://x/y.txt\"}]}").length() == 0, "");
+        check("a document with no assets offers no file", Update.assetIn("{}").length() == 0, "");
+        check("junk offers no file", Update.assetIn("not json").length() == 0, "");
+        check("an APK link in capitals is still an APK",
+                Update.assetIn("{\"browser_download_url\":\"https://x/Y.APK\"}").endsWith("Y.APK"), "");
+
+        String key = "aa11";
+        check("a matching, newer, signed file may be installed",
+                Update.MAY_INSTALL.equals(Update.verdict(true, "com.aly.hijricalendar",
+                        "com.aly.hijricalendar", 50, 49, key, key)), "");
+        check("a file that is not an APK is refused",
+                Update.NOT_AN_APK.equals(Update.verdict(false, null, "com.aly.hijricalendar", 50, 49, key, key)), "");
+        check("another app's APK is refused",
+                Update.WRONG_PACKAGE.equals(Update.verdict(true, "com.other", "com.aly.hijricalendar",
+                        50, 49, key, key)), "");
+        check("a file signed with another key is refused",
+                Update.WRONG_KEY.equals(Update.verdict(true, "com.aly.hijricalendar",
+                        "com.aly.hijricalendar", 50, 49, "bb22", key)), "");
+        check("a file with no signature is refused",
+                Update.WRONG_KEY.equals(Update.verdict(true, "com.aly.hijricalendar",
+                        "com.aly.hijricalendar", 50, 49, null, key)), "");
+        check("the same version again is refused",
+                Update.NOT_NEWER.equals(Update.verdict(true, "com.aly.hijricalendar",
+                        "com.aly.hijricalendar", 49, 49, key, key)), "");
+        check("an older version is refused",
+                Update.NOT_NEWER.equals(Update.verdict(true, "com.aly.hijricalendar",
+                        "com.aly.hijricalendar", 48, 49, key, key)), "");
+
         // The notice is remembered while it is unanswered, and it keeps coming back until the
         // update is installed: only the installed version can silence it.
         check("an unanswered newer version is offered", Update.shouldOffer("2.16.10", "2.16.9"), "");

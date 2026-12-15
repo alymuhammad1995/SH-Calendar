@@ -108,6 +108,23 @@ if "HttpURLConnection" not in update_check or "new Thread(" not in update_check:
 if "Service" in update_check or "AlarmManager" in update_check:
     problems.append("the update check must not run from the background")
 
+# 7b. the update installs from inside the app: the release's own APK is downloaded, checked and
+# handed to the system installer, and the checks are what stand between him and a wrong file.
+install_text = read("UpdateInstall.java")
+manifest_text = open("AndroidManifest.xml", encoding="utf-8").read()
+if "REQUEST_INSTALL_PACKAGES" not in manifest_text:
+    problems.append("the manifest does not ask to install packages, so the update cannot install")
+if ".UpdateFiles" not in manifest_text or "com.aly.hijricalendar.updates" not in manifest_text:
+    problems.append("no provider serves the downloaded APK to the installer")
+if "Update.verdict(" not in install_text:
+    problems.append("the downloaded file is installed without being checked")
+if "UpdateFiles.uriFor(" not in install_text or "application/vnd.android.package-archive" not in install_text:
+    problems.append("the installer is not handed a content:// URI for the APK")
+if "ACTION_MANAGE_UNKNOWN_APP_SOURCES" not in install_text or "canRequestPackageInstalls" not in install_text:
+    problems.append("the app installs without ever asking for the install permission")
+if "Update.assetIn(" not in update_check:
+    problems.append("the release's own APK is never read out of the release document")
+
 # 8. the update notice takes its light or dark from the app's own rule, not from the phone alone:
 # reading the phone's mode is what put the dialog in the wrong theme whenever the app's choice and
 # the phone's disagreed. And a manual check must be able to say it could not reach the server,

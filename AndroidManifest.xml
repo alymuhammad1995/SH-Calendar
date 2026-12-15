@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.aly.hijricalendar"
-    android:versionCode="49"
-    android:versionName="2.16.21">
+    android:versionCode="50"
+    android:versionName="2.16.22">
 
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The account backup is the only thing that touches the network. Normal permission, no prompt. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- the update downloads its own APK and hands it to the system installer -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -2755,5 +2757,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!--
+            Serves the one downloaded APK to the system installer. Android 7 and later refuse a
+            file:// URI between apps, so the installer is handed a content:// one instead. Nothing
+            is exported and nothing outside the update cache is reachable.
+        -->
+        <provider
+            android:name=".UpdateFiles"
+            android:authorities="com.aly.hijricalendar.updates"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

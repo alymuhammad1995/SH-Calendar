@@ -108,7 +108,9 @@ public final class UpdateCheck {
                         boolean report = answer.status == REACHED && Update.reports(version, current);
                         // the finding is kept, not just shown: a dialog can not outlive the screen
                         // it was shown on, and every screen here rebuilds itself at some point
-                        if (report) Settings.setUpdateOffered(app, version, link);
+                        if (report) {
+                            Settings.setUpdateOffered(app, version, link, Update.assetIn(answer.document));
+                        }
                         // the quiet check also leaves a notification; the one he asked for is
                         // answered on the screen he asked it from
                         if (report && !manual) Notifications.showUpdate(app, version, link);
@@ -164,9 +166,14 @@ public final class UpdateCheck {
     }
 
     /**
-     * The in-app notice, the same two answers wherever it is shown: "update now" opens the release
-     * page in the browser, and "later" closes it for now. Neither answer forgets the finding, so
-     * the notice is up again the next time the app is opened, until the update is installed.
+     * The in-app notice, the same two answers wherever it is shown: "update now" downloads the new
+     * APK and hands it to the system installer, and "later" closes it for now. Neither answer
+     * forgets the finding, so the notice is up again the next time the app is opened, until the
+     * update is installed.
+     *
+     * The release page is kept for the one case it is still the answer: no file to download, or a
+     * download that could not be trusted. Then he is told why and offered the page rather than
+     * being left with a button that does nothing.
      *
      * Returns the dialog, so the screen that showed it can wait for the answer before doing
      * anything that would replace it.
@@ -180,15 +187,24 @@ public final class UpdateCheck {
         boolean ar = Settings.isArabic(activity);
         final String target = link != null && link.length() > 0 ? link : RELEASES_PAGE;
         String title = ar ? "إصدار جديد " + Numerals.apply(version) : "Version " + version + " is out";
-        String message = ar
-                ? "فيه نسخة أحدث من التطبيق. التنزيل بيحصل من صفحة الإصدار في المتصفح."
-                : "A newer version of the app is available. The download happens on the release page in your browser.";
+        final String asset = Settings.updateOfferedAsset(activity);
+        String message = asset.length() > 0
+                ? (ar ? "فيه نسخة أحدث من التطبيق. هتنزّل جوه التطبيق وبعدين تفتح شاشة التثبيت."
+                        : "A newer version of the app is available. It downloads inside the app, then the install screen opens.")
+                : (ar ? "فيه نسخة أحدث من التطبيق. التنزيل بيحصل من صفحة الإصدار في المتصفح."
+                        : "A newer version of the app is available. The download happens on the release page in your browser.");
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(activity, theme)
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton(ar ? "حدّث الآن" : "Update now",
                         new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface dialog, int which) {
+                                if (asset.length() > 0) {
+                                    // the download, the checks on what arrived and the install
+                                    // screen all happen here; the page is only the fallback
+                                    UpdateInstall.start(activity, version, asset, target);
+                                    return;
+                                }
                                 try {
                                     activity.startActivity(new android.content.Intent(
                                             android.content.Intent.ACTION_VIEW,

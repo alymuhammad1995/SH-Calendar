@@ -77,6 +77,56 @@ public final class Update {
     }
 
     /**
+     * The APK a release offers: the first asset link in the document that ends in .apk.
+     *
+     * A release carries the file itself next to the page a person reads, and the file is the only
+     * link that can be downloaded and installed. Nothing is built from a pattern: if the document
+     * names no asset, this is empty and the notice falls back to the page.
+     */
+    public static String assetIn(String document) {
+        if (document == null) return "";
+        String key = "\"browser_download_url\"";
+        int at = 0;
+        while (at < document.length()) {
+            int found = document.indexOf(key, at);
+            if (found < 0) break;
+            int colon = document.indexOf(':', found + key.length());
+            if (colon < 0) break;
+            int start = document.indexOf('"', colon);
+            int end = start < 0 ? -1 : document.indexOf('"', start + 1);
+            if (start < 0 || end < 0) break;
+            String value = document.substring(start + 1, end);
+            if (value.toLowerCase(java.util.Locale.US).endsWith(".apk")) return value;
+            at = end;
+        }
+        return "";
+    }
+
+    /** The reasons a downloaded file must not be installed, or "" when it may be. */
+    public static final String MAY_INSTALL = "";
+    public static final String NOT_AN_APK = "apk";
+    public static final String WRONG_PACKAGE = "package";
+    public static final String WRONG_KEY = "signature";
+    public static final String NOT_NEWER = "version";
+
+    /**
+     * Whether an arrived file is the update it claims to be.
+     *
+     * Four questions, all of them answered from the file itself rather than from what the download
+     * said: is it an APK at all, is it this app, is it newer than what is installed, and is it
+     * signed by the same key. The last one is the one that matters: a file signed by anyone else
+     * cannot be installed over his app, and offering it would only teach him to trust a refusal.
+     */
+    public static String verdict(boolean isApk, String packageName, String expectedPackage,
+                                 long code, long installedCode, String signer, String installedSigner) {
+        if (!isApk) return NOT_AN_APK;
+        if (packageName == null || !packageName.equals(expectedPackage)) return WRONG_PACKAGE;
+        if (signer == null || installedSigner == null || !signer.equals(installedSigner)) return WRONG_KEY;
+        if (code <= installedCode) return NOT_NEWER;
+        return MAY_INSTALL;
+    }
+
+    /**
      * Whether the server refused the request because too many were made from this address.
      *
      * GitHub answers sixty of these an hour for one address, and then says no: 429 outright, or a
