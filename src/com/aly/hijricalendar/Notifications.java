@@ -21,10 +21,17 @@ public final class Notifications {
     public static final String UPDATE_CHANNEL = "updates";
     private static final int UPDATE_ID = 4601;
     private static final int BACKUP_ID = 4501;
-    private static final int ID_BASE = 4000;
-    private static final int MISSED_ID = 4002;
-    private static final int EVENT_ID_BASE = 5000;
-    private static final int PROBLEM_ID = 4003;
+    /**
+     * The ids every notification is posted under, moved up in 2.16.33.
+     *
+     * A notification keeps the artwork it was posted with, and a shade may keep more than that for
+     * an id it has seen before. New ids mean the first reminder posted after this version is drawn
+     * from nothing but this build.
+     */
+    private static final int ID_BASE = 7400;
+    private static final int MISSED_ID = 7402;
+    private static final int EVENT_ID_BASE = 7500;
+    private static final int PROBLEM_ID = 7403;
 
     /**
      * The mark on every notification, on every channel: the app's own icon, not a bell. A small

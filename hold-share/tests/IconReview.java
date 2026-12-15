@@ -34,7 +34,6 @@ public final class IconReview {
 
     // the app's own marks, each on the ground it is drawn on in the app
     static final String[][] MARKS = {
-            {"ic_logo", "about mark", "FFFFFF"},
             {"card_crescent", "share card crescent", "16302B"},
             {"ic_stat_mark", "notification", "FFFFFF"},
     };

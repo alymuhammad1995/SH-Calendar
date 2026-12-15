@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Traced from the original artwork by hold-share/tests/trace_logo.py; a vector, so the
-     mark is the same shape at any size. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp"
-    android:viewportWidth="192" android:viewportHeight="192">
-    <path android:fillColor="#FF16302B" android:pathData="M0 0 H192 V192 H0 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M99.00 68.77 L85.03 72.00 L84.55 78.00 L86.00 81.97 L93.00 82.50 L97.00 81.54 L113.00 81.54 L118.00 82.77 L122.00 84.75 L125.25 89.00 L126.46 92.00 L127.46 98.00 L127.50 106.00 L127.20 108.00 L126.29 109.00 L120.00 109.45 L118.00 108.29 L116.23 100.00 L113.00 94.66 L111.00 92.76 L108.00 90.80 L105.00 89.77 L97.00 89.50 L92.00 90.80 L86.53 95.00 L83.77 100.00 L82.55 104.00 L82.20 108.00 L81.00 109.20 L55.00 109.50 L51.00 109.55 L48.81 111.00 L48.56 120.00 L49.00 121.27 L51.00 122.45 L141.00 122.50 L142.97 122.00 L143.49 120.00 L143.49 101.00 L142.54 97.00 L142.45 92.00 L140.23 85.00 L137.47 80.00 L130.00 72.76 L120.00 68.77 L115.00 68.12 L99.00 68.77 Z M96.71 100.00 L102.00 99.55 L104.25 101.00 L105.24 103.00 L105.83 108.00 L105.00 109.16 L103.00 109.50 L96.00 109.45 L93.81 108.00 L93.76 106.00 L94.76 103.00 L96.71 100.00 Z" />
-</vector>
