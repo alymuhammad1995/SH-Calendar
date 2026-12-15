@@ -20,6 +20,7 @@ import com.aly.hijricalendar.DateFields;
 import com.aly.hijricalendar.DisplayDate;
 import com.aly.hijricalendar.Reminders;
 import com.aly.hijricalendar.ReminderLedger;
+import com.aly.hijricalendar.EventAlarms;
 import com.aly.hijricalendar.Greetings;
 import com.aly.hijricalendar.Update;
 import com.aly.hijricalendar.Layouts;
@@ -1119,7 +1120,48 @@ public class TestSuite {
                         1, 190, 210, "").isEmpty(), "");
     }
 
+    /**
+     * An event's reminder is a minute, not a day: this is the arithmetic that makes a
+     * "10 minutes before" on a 19:13 event fire at 19:03 and not at the day's reminder hour.
+     */
+    static void eventAlarmTests() {
+        long start = 1_800_000_000_000L;
+        EventAlarms.Item tenBefore = new EventAlarms.Item(11, "a", start, false, 10);
+        EventAlarms.Item atTime = new EventAlarms.Item(12, "b", start + 60000L, false, 0);
+        EventAlarms.Item later = new EventAlarms.Item(13, "c", start + 7200000L, false, 60);
+
+        check("ten minutes before is ten minutes before", tenBefore.at == start - 600000L, "at=" + tenBefore.at);
+        check("at the time is the start", atTime.at == start + 60000L, "at=" + atTime.at);
+
+        java.util.List<EventAlarms.Item> all = java.util.Arrays.asList(tenBefore, atTime, later);
+        EventAlarms.Item next = EventAlarms.next(all, start - 1200000L);
+        check("the soonest future reminder is next", next != null && next.eventId == 11,
+                next == null ? "null" : "id=" + next.eventId);
+        check("nothing to arm when everything has passed", EventAlarms.next(all, start + 7200000L) == null, "");
+
+        java.util.List<EventAlarms.Item> due = EventAlarms.due(all, start - 600000L, start - 86400000L);
+        check("the reminder whose moment has come is due", due.size() == 1, "n=" + due.size());
+        check("it is the one that was asked for", due.get(0).eventId == 11, "id=" + due.get(0).eventId);
+        check("a reminder still in the future is not due",
+                EventAlarms.due(all, start - 600001L, start - 86400000L).isEmpty(), "");
+        check("an old reminder outside the window is not due",
+                EventAlarms.due(all, start + 7200000L, start + 6000000L).isEmpty(), "");
+        java.util.List<EventAlarms.Item> both = EventAlarms.due(all, start + 60000L, start - 86400000L);
+        check("two due come out earliest first", both.size() == 2 && both.get(0).eventId == 11
+                && both.get(1).eventId == 12, "n=" + both.size());
+
+        check("two events are two reminders", !EventAlarms.token(tenBefore).equals(EventAlarms.token(atTime)), "");
+        check("a token carries the day it fired",
+                EventAlarms.token(tenBefore).endsWith("@" + EventAlarms.dayOf(tenBefore.at)),
+                EventAlarms.token(tenBefore));
+        check("a late reminder says it is late",
+                EventAlarms.when(start, start + 600000L, false).startsWith("Missed"), "");
+        check("an on-time reminder does not",
+                !EventAlarms.when(start, start - 600000L, false).startsWith("Missed"), "");
+    }
+
     public static void main(String[] args) {
+        eventAlarmTests();
         catchUpTests();
         greetingTests();
         updateTests();

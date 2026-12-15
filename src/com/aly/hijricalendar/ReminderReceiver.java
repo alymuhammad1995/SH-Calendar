@@ -11,8 +11,14 @@ public class ReminderReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (intent != null && intent.hasExtra("eventAt")) {
+            // an event's own reminder time: a minute, not a day, so it has its own alarm
+            ReminderScheduler.fireEventReminders(context);
+            return;
+        }
         int day = intent == null ? 0 : intent.getIntExtra("remindDay", 0);
         if (day > 0) ReminderScheduler.fireDay(context, day);
         ReminderScheduler.rescheduleNow(context);
+        ReminderScheduler.scheduleEventReminders(context);
     }
 }

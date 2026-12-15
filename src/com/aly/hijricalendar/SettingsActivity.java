@@ -568,10 +568,10 @@ public class SettingsActivity extends Activity {
                 // when the phone gave no reason the sentence does not ask for one
                 String why = status.reason == null ? "" : status.reason.trim();
                 box.addView(note(why.length() > 0
-                        ? t("آخر محاولة فشلت. السبب من التليفون نفسه: " + why,
-                                "The last attempt failed. The reason, from the phone itself: " + why)
-                        : t("آخر محاولة فشلت، والتليفون ما قالش السبب.",
-                                "The last attempt failed, and the phone did not give a reason.")));
+                        ? t("آخر محاولة فشلت. اللي اتسجل: " + why,
+                                "The last attempt failed. What was recorded: " + why)
+                        : t("آخر محاولة فشلت، والمحاولة دي ما سابتش تفاصيل. اقفل المفتاح وافتحه تاني، والمرة الجاية التفاصيل هتتسجل.",
+                                "The last attempt failed and that attempt kept no detail. Turn the switch off and on once; the next attempt will keep it.")));
             } else if (SyncTruth.claimsGoogle(status.truth)) {
                 box.addView(note(t("التقويم اتقرأ تاني من التليفون، وهو على حساب جوجل ومتزامن.",
                         "The calendar was read back from the phone, and it is on your Google account and syncing.")));
@@ -693,8 +693,9 @@ public class SettingsActivity extends Activity {
         } else if (state == CloudSync.FAILED) {
             String why = CloudSync.reason(this);
             box.addView(note(why != null && why.trim().length() > 0
-                    ? t("آخر محاولة فشلت. السبب: " + why, "The last attempt failed. The reason: " + why)
-                    : t("آخر محاولة فشلت، والسبب مش مسجّل.", "The last attempt failed, and no reason was recorded.")));
+                    ? t("آخر محاولة فشلت. اللي اتسجل: " + why, "The last attempt failed. What was recorded: " + why)
+                    : t("آخر محاولة فشلت، والمحاولة دي ما سابتش تفاصيل. اضغط «وصّل» تاني والمرة الجاية التفاصيل هتتسجل.",
+                            "The last attempt failed and that attempt kept no detail. Connect again and the next attempt will keep it.")));
         } else if (state == CloudSync.OK) {
             box.addView(note(t("آخر نسخة اتكتبت على حسابك " + Phrases.duration(CloudSync.lastAt(this), ar),
                     "The last copy in your account was written " + Phrases.duration(CloudSync.lastAt(this), ar))));

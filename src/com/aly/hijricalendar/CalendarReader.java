@@ -88,6 +88,81 @@ public final class CalendarReader {
         return events;
     }
 
+    /**
+     * Events in a window, each with the earliest reminder the phone holds for it.
+     *
+     * This is what makes an app-created event remind him at its own offset: the reminder row the
+     * write path puts next to the event is read back here, not assumed. The app's own Hijri
+     * calendar and any calendar he hid are skipped, exactly as the events card does.
+     */
+    public static List<EventAlarms.Item> withReminders(Context context, long startMillis, long endMillis) {
+        List<EventAlarms.Item> out = new ArrayList<EventAlarms.Item>();
+        java.util.Map<Long, Integer> minutes = new java.util.LinkedHashMap<Long, Integer>();
+        List<Object[]> found = new ArrayList<Object[]>();
+        Cursor cursor = null;
+        try {
+            long own = HijriCalendarSync.ownCalendarId(context, false);
+            java.util.List<Long> hidden = Settings.hiddenCalendars(context);
+            cursor = context.getContentResolver().query(CalendarContract.Events.CONTENT_URI,
+                    new String[]{CalendarContract.Events._ID, CalendarContract.Events.TITLE,
+                            CalendarContract.Events.DTSTART, CalendarContract.Events.ALL_DAY,
+                            CalendarContract.Events.CALENDAR_ID},
+                    CalendarContract.Events.DTSTART + ">=? AND " + CalendarContract.Events.DTSTART + "<? AND "
+                            + CalendarContract.Events.DELETED + "=0",
+                    new String[]{String.valueOf(startMillis), String.valueOf(endMillis)}, null);
+            while (cursor != null && cursor.moveToNext()) {
+                long calendarId = cursor.getLong(4);
+                if (own >= 0 && calendarId == own) continue;
+                if (hidden.contains(Long.valueOf(calendarId))) continue;
+                String title = cursor.getString(1);
+                if (title == null || title.trim().length() == 0) continue;
+                long id = cursor.getLong(0);
+                found.add(new Object[]{Long.valueOf(id), Long.valueOf(cursor.getLong(2)),
+                        Boolean.valueOf(cursor.getInt(3) == 1), title.trim()});
+            }
+        } catch (Throwable ignored) {
+            // no permission or no events: there is nothing to remind about
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        if (found.isEmpty()) return out;
+
+        // one query for the reminders of just these events, taking the earliest reminder each
+        StringBuilder ids = new StringBuilder();
+        String[] args = new String[found.size()];
+        for (int i = 0; i < found.size(); i++) {
+            if (i > 0) ids.append(',');
+            ids.append('?');
+            args[i] = String.valueOf(found.get(i)[0]);
+        }
+        cursor = null;
+        try {
+            cursor = context.getContentResolver().query(CalendarContract.Reminders.CONTENT_URI,
+                    new String[]{CalendarContract.Reminders.EVENT_ID, CalendarContract.Reminders.MINUTES},
+                    CalendarContract.Reminders.EVENT_ID + " IN (" + ids + ")", args, null);
+            while (cursor != null && cursor.moveToNext()) {
+                long eventId = cursor.getLong(0);
+                int before = cursor.getInt(1);
+                if (before < 0) continue;
+                Integer existing = minutes.get(Long.valueOf(eventId));
+                if (existing == null || before < existing.intValue()) minutes.put(Long.valueOf(eventId), before);
+            }
+        } catch (Throwable ignored) {
+            // no reminders readable: the app simply does not schedule any
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+
+        for (Object[] row : found) {
+            Long eventId = (Long) row[0];
+            Integer before = minutes.get(eventId);
+            if (before == null) continue;
+            out.add(new EventAlarms.Item(eventId.longValue(), (String) row[3], ((Long) row[1]).longValue(),
+                    ((Boolean) row[2]).booleanValue(), before.intValue()));
+        }
+        return out;
+    }
+
     public static long startOfToday() {
         Calendar calendar = Calendar.getInstance();
         calendar.set(Calendar.HOUR_OF_DAY, 0);

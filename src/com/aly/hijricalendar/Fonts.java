@@ -173,11 +173,15 @@ public final class Fonts {
      * voice. A line with no Arabic in it is drawn in the pairing's Latin face instead.
      */
     public static Typeface ofText(Context context, String text, boolean bold, int weight, int style) {
-        if (style != 2 && available() && Settings.isArabic(context) && !hasArabic(text)) {
+        if (style != 2 && available()) {
             int pair = Settings.fontPair(context);
             int which = (bold || weight == 2) ? 2 : (weight == 1 ? 1 : (style == 1 ? 3 : 0));
-            Typeface latin = latin(context, pair, which);
-            if (latin != null) return latin;
+            // The face follows the line, not the app's language. An Arabic event title on an
+            // English screen still has to be drawn in the Arabic family, or it has no glyphs at
+            // all and reads as bars; a Latin line on an Arabic screen still has to be drawn in the
+            // pairing's Latin face, because the Arabic families carry no Latin letters.
+            Typeface picked = hasArabic(text) ? arabic(context, pair, which) : latin(context, pair, which);
+            if (picked != null) return picked;
         }
         return of(context, bold, weight, style);
     }

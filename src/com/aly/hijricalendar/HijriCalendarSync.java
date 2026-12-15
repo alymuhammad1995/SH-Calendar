@@ -188,11 +188,42 @@ public final class HijriCalendarSync {
             }
             long id = ContentUris.parseId(created);
             Owned.addCalendar(context, account, id, name);
+            // A row that was just written can take a moment to appear in a query. Read it back
+            // before claiming it is there, so a race is not reported to the user as a failure.
+            for (int attempt = 0; attempt < 4 && !exists(context, id); attempt++) {
+                try {
+                    Thread.sleep(120L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            if (!exists(context, id)) {
+                lastError = "the calendar was created as id " + id
+                        + " but a read-back could not find it (account " + account + ", type " + type + ")";
+                Diag.note(context, "reading back the calendar it just created", lastError);
+            }
             return id;
         } catch (Throwable error) {
             lastError = describe(error);
             Diag.record(context, "creating the app's calendar", error);
             return -1;
+        }
+    }
+
+    /** Whether a calendar row with this id can be read at all. */
+    static boolean exists(Context context, long calendarId) {
+        if (calendarId < 0) return false;
+        Cursor cursor = null;
+        try {
+            cursor = context.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,
+                    new String[]{CalendarContract.Calendars._ID},
+                    CalendarContract.Calendars._ID + "=?", new String[]{String.valueOf(calendarId)}, null);
+            return cursor != null && cursor.moveToFirst();
+        } catch (Throwable error) {
+            return false;
+        } finally {
+            if (cursor != null) cursor.close();
         }
     }
 
@@ -283,7 +314,11 @@ public final class HijriCalendarSync {
      * asked for a calendar to be created.
      */
     public static int verify(Context context, long calendarId, String account) {
-        if (calendarId < 0) return SyncTruth.FAILED;
+        lastError = "";
+        if (calendarId < 0) {
+            lastError = "no calendar id to read back";
+            return SyncTruth.FAILED;
+        }
         Cursor cursor = null;
         try {
             cursor = context.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,
@@ -291,7 +326,11 @@ public final class HijriCalendarSync {
                             CalendarContract.Calendars.ACCOUNT_TYPE,
                             CalendarContract.Calendars.SYNC_EVENTS},
                     CalendarContract.Calendars._ID + "=?", new String[]{String.valueOf(calendarId)}, null);
-            if (cursor == null || !cursor.moveToFirst()) return SyncTruth.FAILED;
+            if (cursor == null || !cursor.moveToFirst()) {
+                lastError = "the calendar could not be read back by id " + calendarId
+                        + " (the app asked for account " + account + ")";
+                return SyncTruth.FAILED;
+            }
             String name = cursor.getString(0);
             String type = cursor.getString(1);
             boolean syncEvents = !cursor.isNull(2) && cursor.getInt(2) == 1;
@@ -312,6 +351,7 @@ public final class HijriCalendarSync {
             }
             return SyncTruth.afterWrite(true, sameAccount, googleType, syncEvents, syncable, syncOn);
         } catch (Throwable error) {
+            lastError = "reading the calendar back failed: " + describe(error);
             Diag.record(context, "reading the calendar back", error);
             return SyncTruth.FAILED;
         } finally {
@@ -340,6 +380,14 @@ public final class HijriCalendarSync {
                 return new Prepare(account, -1, null, 0, SyncTruth.FAILED, reason);
             }
             int truth = verify(context, calendarId, account);
+            if (truth == SyncTruth.FAILED) {
+                // the calendar exists as an id but cannot be read back: that is a failure with a
+                // reason, and the reason is what the row shows
+                String reason = lastError.length() > 0 ? lastError : "the calendar could not be read back";
+                Settings.setSyncState(context, SyncTruth.FAILED);
+                Settings.setSyncReason(context, reason);
+                Diag.note(context, "reading back the Hijri dates calendar", reason);
+            }
 
             int adjust = Settings.adjust(context);
             boolean ar = Settings.isArabic(context);
@@ -439,7 +487,12 @@ public final class HijriCalendarSync {
 
             int truth = verify(context, prepare.calendarId, prepare.account);
             Settings.setSyncState(context, truth);
-            Settings.setSyncReason(context, "");
+            // A failed read-back used to be stored with an empty reason, which the screen could
+            // only report as "the phone did not give a reason". It now carries what was seen.
+            Settings.setSyncReason(context, truth == SyncTruth.FAILED
+                    ? (lastError.length() > 0 ? lastError
+                            : "the events were written but the calendar could not be read back")
+                    : "");
             Settings.setLastSyncAt(context, System.currentTimeMillis());
             CalendarCache.invalidate();
             SyncStatus.invalidate();

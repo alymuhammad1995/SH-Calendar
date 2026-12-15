@@ -25,6 +25,7 @@ public class ReminderBootReceiver extends BroadcastReceiver {
                 // what passed while the phone was off, then the next one that has not
                 ReminderScheduler.catchUpNow(app);
                 ReminderScheduler.rescheduleNow(app);
+                ReminderScheduler.fireEventReminders(app);
             }
         }, new Runnable() {
             public void run() {

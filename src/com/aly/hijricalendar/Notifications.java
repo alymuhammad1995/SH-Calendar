@@ -23,6 +23,7 @@ public final class Notifications {
     private static final int BACKUP_ID = 4501;
     private static final int ID_BASE = 4000;
     private static final int MISSED_ID = 4002;
+    private static final int EVENT_ID_BASE = 5000;
 
     private Notifications() {}
 
@@ -193,6 +194,43 @@ public final class Notifications {
             return true;
         } catch (Throwable error) {
             Diag.record(context, "saying what was missed", error);
+            return false;
+        }
+    }
+
+    /**
+     * One event's own reminder, at the minute the event asked for. Tapping opens the app on the
+     * event's day. Late is said out loud rather than dressed up as on time.
+     */
+    public static boolean showEvent(Context context, EventAlarms.Item item, long nowMillis) {
+        try {
+            ensureChannel(context);
+            if (!allowed(context)) return false;
+            boolean ar = Settings.isArabic(context);
+            String when = EventAlarms.when(item.startMillis, nowMillis, ar);
+            int[] g = HijriCal.dayNumberToGreg(EventAlarms.dayOf(item.startMillis));
+            String date = g == null ? "" : HijriCal.formatGreg(g, ar);
+            Intent open = new Intent(context, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            open.putExtra("day", EventAlarms.dayOf(item.startMillis));
+            int id = EVENT_ID_BASE + (int) (item.eventId & 0xFFFF);
+            PendingIntent tap = PendingIntent.getActivity(context, id, open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(context, CHANNEL)
+                    : new Notification.Builder(context);
+            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+                    .setContentTitle(item.title.length() == 0 ? (ar ? "موعد" : "Event") : item.title)
+                    .setContentText(Phrases.join(ar, when, date))
+                    .setStyle(new Notification.BigTextStyle().bigText(Phrases.join(ar, when, date)))
+                    .setAutoCancel(true)
+                    .setContentIntent(tap);
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager == null) return false;
+            manager.notify(id, builder.build());
+            return true;
+        } catch (Throwable error) {
+            Diag.record(context, "posting an event reminder", error);
             return false;
         }
     }

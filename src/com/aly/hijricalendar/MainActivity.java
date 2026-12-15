@@ -17,6 +17,7 @@ import android.location.Location;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -283,6 +284,7 @@ public class MainActivity extends Activity {
         Notifications.ensureChannel(this);
         ReminderScheduler.catchUp(this);
         ReminderScheduler.reschedule(this);
+        ReminderScheduler.scheduleEventRemindersAsync(this);
         Backup.schedule(this);
         Backup.ensureFresh(this);
         handleCloudRedirect();
@@ -409,47 +411,67 @@ public class MainActivity extends Activity {
 
     private View eventsCard() {
         LinearLayout card = card();
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardParams.bottomMargin = dp(16);
+        card.setLayoutParams(cardParams);
+
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(0, 0, 0, dp(10));
+        head.setPadding(0, 0, 0, dp(6));
         head.addView(text(t("مواعيدي النهارده", "My events today"), 18, INK, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        head.addView(choiceButton(t("أضف موعد", "Add event"), false, new View.OnClickListener() {
+        TextView add = choiceButton(t("أضف موعد", "Add event"), false, new View.OnClickListener() {
             public void onClick(View v) { showAddEvent(); }
-        }), navParams());
+        });
+        // a pill sized to its own words: a stretched button read as a second heading
+        add.setPadding(dp(14), dp(8), dp(14), dp(8));
+        head.addView(add, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         card.addView(head);
 
         List<CalendarReader.Event> events = CalendarCache.onDay(todayReal);
         if (events.isEmpty()) {
-            card.addView(text(t("مفيش مواعيد النهارده", "No events today"), 13, INK3, false));
+            TextView none = text(t("مفيش مواعيد النهارده", "No events today"), 13, INK3, false);
+            none.setPadding(0, dp(8), 0, dp(2));
+            card.addView(none);
             return card;
         }
         int shown = 0;
         for (CalendarReader.Event event : events) {
             if (shown >= 5) break;
+            if (shown > 0) card.addView(rule());   // a divider between rows, never after the last
             shown++;
+
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(7), 0, dp(7));
+            // one row height for every row, with a time or without, so the list reads as a list
+            row.setMinimumHeight(dp(44));
+            row.setPadding(0, dp(11), 0, dp(11));
 
             View bar = new View(this);
             bar.setBackground(round(event.color == 0 ? INK3 : event.color, 2, 0, 0));
-            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(dp(3), dp(18));
+            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(dp(3), dp(20));
             barParams.setMargins(0, 0, dp(10), 0);
             row.addView(bar, barParams);
 
-            row.addView(text(event.title, 14, INK, false),
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView name = text(event.title, 14, INK, false);
+            name.setMaxLines(2);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
             if (!event.allDay) {
                 java.util.Calendar clock = java.util.Calendar.getInstance();
                 clock.setTimeInMillis(event.startMillis);
-                row.addView(text(Numerals.apply(String.format("%02d:%02d", clock.get(java.util.Calendar.HOUR_OF_DAY),
-                        clock.get(java.util.Calendar.MINUTE))), 12, INK2, false));
+                TextView when = text(Numerals.apply(String.format("%02d:%02d",
+                        clock.get(java.util.Calendar.HOUR_OF_DAY), clock.get(java.util.Calendar.MINUTE))),
+                        12, INK2, false);
+                when.setPadding(dp(10), 0, 0, 0);
+                row.addView(when);
             }
             card.addView(row);
-            if (shown < Math.min(events.size(), 5)) card.addView(rule());
         }
         return card;
     }
@@ -2678,44 +2700,68 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding(dp(20), dp(6), dp(20), 0);
+            // The form is built from the app's own parts rather than the system dialog's: the same
+            // card radius, surface and accent as every other card, the app's own font on every line,
+            // and it follows the theme, pure black included.
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(round(CARD, 20, 0, 0));
+            card.setPadding(dp(20), dp(18), dp(20), dp(14));
 
-            final EditText titleIn = new EditText(this);
-            titleIn.setHint(t("اسم الموعد", "Event name"));
-            titleIn.setTextSize(15);
-            box.addView(titleIn);
+            TextView heading = text(t("موعد جديد", "New event"), 18, INK, true);
+            heading.setPadding(0, 0, 0, dp(4));
+            card.addView(heading);
 
             int[] h = HijriCal.fromDayNumber(selectedReal + adjust);
             int[] g = HijriCal.dayNumberToGreg(selectedReal);
-            box.addView(text(HijriCal.weekdayName(selectedReal, ar) + " "
-                    + HijriCal.formatHijri(h, ar) + Phrases.mid(ar) + HijriCal.formatGreg(g, ar), 12, INK3, false));
+            TextView dayLine = text(HijriCal.weekdayName(selectedReal, ar) + " " + HijriCal.formatHijri(h, ar)
+                    + Phrases.mid(ar) + HijriCal.formatGreg(g, ar), 12, INK2, false);
+            dayLine.setPadding(0, 0, 0, dp(14));
+            card.addView(dayLine);
+
+            final EditText titleIn = fieldInput(t("اسم الموعد", "Event name"), InputType.TYPE_CLASS_TEXT);
+            card.addView(fieldBlock(t("اسم الموعد", "Event name"), titleIn));
 
             final CheckBox allDay = new CheckBox(this);
             allDay.setText(t("اليوم كله", "All day"));
-            allDay.setTextSize(14);
-            box.addView(allDay);
+            allDay.setTextColor(INK2);
+            allDay.setTextSize(TypedValue.COMPLEX_UNIT_SP, Layouts.scaled(13, widthDp));
+            allDay.setTypeface(Fonts.ofText(this, allDay.getText().toString(), false,
+                    Settings.weight(this), style));
+            allDay.setButtonTintList(android.content.res.ColorStateList.valueOf(TEAL));
 
-            final EditText hourIn = new EditText(this);
-            final EditText minuteIn = new EditText(this);
-            hourIn.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-            minuteIn.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
             java.util.Calendar now = java.util.Calendar.getInstance();
             int nextHour = Math.min(23, now.get(java.util.Calendar.HOUR_OF_DAY) + 1);
+            final EditText hourIn = fieldInput(t("الساعة", "Hour"), InputType.TYPE_CLASS_NUMBER);
+            final EditText minuteIn = fieldInput(t("الدقيقة", "Minute"), InputType.TYPE_CLASS_NUMBER);
             hourIn.setText(Numerals.apply(String.format("%02d", nextHour)));
             minuteIn.setText(Numerals.apply("00"));
             keepNumerals(hourIn);
             keepNumerals(minuteIn);
-            LinearLayout timeRow = new LinearLayout(this);
-            timeRow.setOrientation(LinearLayout.HORIZONTAL);
-            hourIn.setHint(t("الساعة", "Hour"));
-            minuteIn.setHint(t("الدقيقة", "Minute"));
-            timeRow.addView(hourIn, weightParams(1, ViewGroup.LayoutParams.WRAP_CONTENT));
-            timeRow.addView(minuteIn, weightParams(1, ViewGroup.LayoutParams.WRAP_CONTENT));
-            box.addView(timeRow);
 
-            box.addView(text(t("التنبيه", "Reminder"), 12, INK3, false));
+            final LinearLayout timeRow = new LinearLayout(this);
+            timeRow.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams hourParams = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            hourParams.setMargins(0, 0, dp(8), 0);
+            timeRow.addView(fieldBlock(t("الساعة", "Hour"), hourIn), hourParams);
+            timeRow.addView(fieldBlock(t("الدقيقة", "Minute"), minuteIn),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            LinearLayout allDayRow = new LinearLayout(this);
+            allDayRow.setOrientation(LinearLayout.HORIZONTAL);
+            allDayRow.setGravity(Gravity.CENTER_VERTICAL);
+            allDayRow.setPadding(0, dp(10), 0, 0);
+            allDayRow.addView(allDay);
+            card.addView(allDayRow);
+            card.addView(timeRow);
+
+            allDay.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
+                    timeRow.setVisibility(checked ? View.GONE : View.VISIBLE);
+                }
+            });
+
             final Spinner reminderSpin = new Spinner(this);
             String[] reminderLabels = new String[EventDraft.REMINDER_CHOICES.length];
             for (int i = 0; i < reminderLabels.length; i++) {
@@ -2723,9 +2769,8 @@ public class MainActivity extends Activity {
             }
             reminderSpin.setAdapter(styledAdapter(reminderLabels));
             reminderSpin.setSelection(3);
-            box.addView(reminderSpin);
+            card.addView(spinnerBlock(t("التنبيه", "Reminder"), reminderSpin));
 
-            box.addView(text(t("التقويم اللي هيتكتب فيه", "Calendar it goes into"), 12, INK3, false));
             final Spinner calendarSpin = new Spinner(this);
             String[] calendarLabels = new String[writable.size()];
             for (int i = 0; i < writable.size(); i++) {
@@ -2733,16 +2778,21 @@ public class MainActivity extends Activity {
             }
             calendarSpin.setAdapter(styledAdapter(calendarLabels));
             calendarSpin.setSelection(defaultIndex);
-            box.addView(calendarSpin);
+            card.addView(spinnerBlock(t("التقويم اللي هيتكتب فيه", "Calendar it goes into"), calendarSpin));
 
-            final AlertDialog dialog = dialogBuilder()
-                    .setTitle(t("موعد جديد", "New event"))
-                    .setView(box)
-                    .setNegativeButton(t("إلغاء", "Cancel"), null)
-                    .setPositiveButton(t("حفظ", "Save"), null)
-                    .create();
-            dialog.show();
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            final android.app.Dialog[] holder = new android.app.Dialog[1];
+
+            LinearLayout actions = new LinearLayout(this);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            actions.setGravity(Gravity.END);
+            actions.setPadding(0, dp(16), 0, 0);
+            TextView cancel = choiceButton(t("إلغاء", "Cancel"), false, new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (holder[0] != null) holder[0].dismiss();
+                }
+            });
+            cancel.setPadding(dp(16), dp(9), dp(16), dp(9));
+            TextView save = choiceButton(t("حفظ", "Save"), true, new View.OnClickListener() {
                 public void onClick(View v) {
                     CalendarChoices.Calendar target = writable.get(calendarSpin.getSelectedItemPosition());
                     boolean isAllDay = allDay.isChecked();
@@ -2790,13 +2840,77 @@ public class MainActivity extends Activity {
                                 "The app cannot add an event to that calendar"));
                         return;
                     }
-                    dialog.dismiss();
+                    if (holder[0] != null) holder[0].dismiss();
                     writeEvent(draft);
                 }
             });
+            save.setPadding(dp(20), dp(9), dp(20), dp(9));
+            LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cancelParams.setMargins(0, 0, dp(8), 0);
+            actions.addView(cancel, cancelParams);
+            actions.addView(save, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            card.addView(actions);
+
+            android.app.Dialog dialog = new android.app.Dialog(this);
+            dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            dialog.setContentView(card);
+            final int dialogWidth = (int) (getResources().getDisplayMetrics().widthPixels * 0.92f);
+            // the window's own surface is replaced by the card's rounded one, and the size is set
+            // when the window exists rather than before it, or show() puts it back
+            dialog.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+                public void onShow(android.content.DialogInterface shown) {
+                    android.view.Window window = ((android.app.Dialog) shown).getWindow();
+                    if (window == null) return;
+                    window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                    window.setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+                }
+            });
+            holder[0] = dialog;
+            dialog.show();
         } catch (Throwable error) {
             toast(t("مش قادر أفتح الإضافة", "Could not open the form"));
         }
+    }
+
+    /** A labelled text field in the app's own surface, so a form reads as a form. */
+    private EditText fieldInput(String hint, int inputType) {
+        EditText in = new EditText(this);
+        in.setHint(hint);
+        in.setHintTextColor(INK3);
+        in.setTextColor(INK);
+        in.setInputType(inputType);
+        in.setTextSize(TypedValue.COMPLEX_UNIT_SP, Layouts.scaled(15, widthDp));
+        in.setTypeface(Fonts.ofText(this, hint, false, Settings.weight(this), style));
+        in.setBackground(round(FIELD, 12, 0, 0));
+        in.setPadding(dp(12), dp(11), dp(12), dp(11));
+        return in;
+    }
+
+    /** A label over a field, spaced the same way everywhere in a form. */
+    private View fieldBlock(String label, View field) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(0, dp(6), 0, 0);
+        TextView name = text(label, 11, INK3, false);
+        name.setPadding(dp(2), 0, dp(2), dp(5));
+        box.addView(name);
+        box.addView(field, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return box;
+    }
+
+    /** A label over a spinner sitting in the same rounded surface as a text field. */
+    private View spinnerBlock(String label, Spinner spinner) {
+        LinearLayout well = new LinearLayout(this);
+        well.setOrientation(LinearLayout.HORIZONTAL);
+        well.setGravity(Gravity.CENTER_VERTICAL);
+        well.setBackground(round(FIELD, 12, 0, 0));
+        well.setPadding(dp(6), dp(2), dp(6), dp(2));
+        well.addView(spinner, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        return fieldBlock(label, well);
     }
 
     /** Writes the event in the background, then says where it went. */
@@ -2813,6 +2927,8 @@ public class MainActivity extends Activity {
                     return;
                 }
                 CalendarCache.invalidate();
+                // the event carries its own reminder now, so arm that alarm straight away
+                ReminderScheduler.scheduleEventRemindersAsync(MainActivity.this);
                 toast(t("اتضاف في " + where[0], "Added to " + where[0]));
                 recreate();
             }

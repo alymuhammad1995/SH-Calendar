@@ -22,6 +22,8 @@ import java.util.List;
 public final class ReminderScheduler {
 
     static final int REQUEST = 7100;
+    /** A second alarm, for an event's own reminder time, which is not day-granular. */
+    static final int EVENT_REQUEST = 7200;
     private static final int HORIZON_DAYS = 40;
     /**
      * How far back a reminder can be caught up. Three days covers a weekend with the phone off
@@ -154,6 +156,87 @@ public final class ReminderScheduler {
         } catch (Throwable error) {
             Diag.record(context, "setting the next reminder", error);
         }
+    }
+
+    /** Every event reminder the phone holds for the next few days, worked out as moments. */
+    static List<EventAlarms.Item> eventItems(Context context, long now) {
+        return CalendarReader.withReminders(context, now - DAY_MS, now + 3 * DAY_MS);
+    }
+
+    /**
+     * Arms one exact alarm for the next event reminder, at the event's own offset.
+     *
+     * The occasion engine cannot do this: it fires once a day at one hour, so a "10 minutes
+     * before" reminder on a 19:13 event has no moment it could ever match. This alarm is the
+     * event's own minute, and it is re-armed from the same places the day alarm is.
+     */
+    static void scheduleEventReminders(Context context) {
+        try {
+            AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (alarms == null) return;
+            alarms.cancel(eventPending(context));
+            if (!Settings.remindersOn(context)) return;
+            Notifications.ensureChannel(context);
+            long now = System.currentTimeMillis();
+            EventAlarms.Item next = EventAlarms.next(eventItems(context, now), now);
+            if (next == null) return;
+            Intent intent = new Intent(context, ReminderReceiver.class);
+            intent.setAction(ReminderReceiver.ACTION);
+            intent.putExtra("eventAt", next.at);
+            PendingIntent fire = PendingIntent.getBroadcast(context, EVENT_REQUEST, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            boolean canBeExact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms();
+            if (Build.VERSION.SDK_INT >= 23 && canBeExact) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, fire);
+            } else {
+                alarms.set(AlarmManager.RTC_WAKEUP, next.at, fire);
+            }
+        } catch (Throwable error) {
+            Diag.record(context, "setting the next event reminder", error);
+        }
+    }
+
+    /**
+     * The same, queued: it reads the calendar provider, so it never runs on the UI thread. It
+     * catches up first, because an event added after its own reminder moment has no alarm left to
+     * fire, and then arms the next one.
+     */
+    public static void scheduleEventRemindersAsync(final Context context) {
+        Work.submit("event-reminders", new Work.Job() {
+            public void run() {
+                fireEventReminders(context);
+            }
+        }, null);
+    }
+
+    /** Posts every event reminder whose moment has come, once each, then arms the next. */
+    static void fireEventReminders(Context context) {
+        try {
+            if (!Settings.remindersOn(context)) return;
+            if (!Notifications.allowed(context)) return;
+            long now = System.currentTimeMillis();
+            String ledger = Settings.remindersFired(context);
+            int today = Settings.todayReal();
+            for (EventAlarms.Item item : EventAlarms.due(eventItems(context, now), now, now - CATCH_UP_DAYS * DAY_MS)) {
+                String token = EventAlarms.token(item);
+                if (ReminderLedger.has(ledger, token)) continue;
+                if (Notifications.showEvent(context, item, now)) {
+                    ledger = ReminderLedger.mark(ledger, token, today);
+                }
+            }
+            Settings.setRemindersFired(context, ledger);
+        } catch (Throwable error) {
+            Diag.record(context, "showing an event reminder", error);
+        }
+        scheduleEventReminders(context);
+    }
+
+    private static PendingIntent eventPending(Context context) {
+        Intent intent = new Intent(context, ReminderReceiver.class);
+        intent.setAction(ReminderReceiver.ACTION);
+        intent.putExtra("eventAt", 0L);
+        return PendingIntent.getBroadcast(context, EVENT_REQUEST, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static PendingIntent pending(Context context) {
