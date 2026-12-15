@@ -1195,8 +1195,8 @@ public class SettingsActivity extends Activity {
                         rebuild();
                     }
                 })));
-        box.addView(note(t("بيتحقق كل مرة تفتح التطبيق، والتنزيل من صفحة الإصدار في المتصفح.",
-                "Checks every time the app opens, and the download happens on the release page in your browser.")));
+        box.addView(note(t("بيتحقق كل مرة تفتح التطبيق. التنزيل والتثبيت بيحصلوا جوه التطبيق: بتدوس «حدّث الآن»، بتشوف التنزيل بيمشي، وبعدين بتدوس «تثبيت».",
+                "Checks every time the app opens. The download and the install happen inside the app: tap Update now, watch the download, then tap Install.")));
         // A switch that is off is the reason no notice ever appears by itself, so the screen says
         // so instead of leaving him to wonder why the app never mentions a new version.
         if (!Settings.updateCheck(this)) {
@@ -1243,6 +1243,10 @@ public class SettingsActivity extends Activity {
                     if (notice != null) {
                         notice.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
                             public void onDismiss(android.content.DialogInterface dialog) {
+                                // A download that started from this notice owns the screen now:
+                                // rebuilding here would replace the activity under the download's
+                                // own window and take it away with it.
+                                if (UpdateInstall.running()) return;
                                 rebuild();
                             }
                         });
@@ -1552,6 +1556,9 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // The same window the main screen shows: a download started from here gets its window back
+        // when this screen is rebuilt under it, and one waiting for the install permission starts.
+        UpdateInstall.attach(this);
         // coming back from the system's battery screen: show the new answer, do not keep asking
         if (batteryBuilt && batteryExemptAtBuild != Battery.exempt(this)) rebuild();
     }

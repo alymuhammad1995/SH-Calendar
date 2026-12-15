@@ -2607,6 +2607,9 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        // A download that is still running gets its window back if this screen was rebuilt under
+        // it, and one that was waiting for the install permission starts now that it is on.
+        UpdateInstall.attach(this);
         // The gate was armed at the end of buildUi with the generation this screen was built
         // from, so the first resume never rebuilds. Rebuilding on the first resume made the
         // screen rebuild itself forever, which is the flicker on open.
@@ -2685,6 +2688,8 @@ public class MainActivity extends Activity {
      */
     private void showUpdateNotice(String version, String link) {
         if (!resumed || isFinishing() || updateAnswered) return;
+        // a download in progress owns the screen: the notice waits until it is done
+        if (UpdateInstall.running()) return;
         if (updateDialog != null && updateDialog.isShowing()) return;
         updateDialog = UpdateCheck.prompt(this, version, link);
         if (updateDialog != null) {

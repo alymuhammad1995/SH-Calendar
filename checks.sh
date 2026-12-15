@@ -15,6 +15,8 @@ echo "== form checks =="
 python3 tests/form_check.py
 echo "== refresh checks =="
 python3 tests/refresh_check.py
+echo "== update window checks =="
+python3 tests/update_window_check.py
 echo "== apk checks =="
 APK=${1:-/downloads/HijriCalendar-1.4.apk}
 BT=/downloads/android-build/sdk/build-tools/34.0.0

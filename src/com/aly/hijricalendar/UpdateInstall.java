@@ -33,10 +33,34 @@ import java.security.MessageDigest;
 public final class UpdateInstall {
 
     /** Set while a download runs, so a second tap cannot start a second one. */
-    private static boolean running;
+    private static volatile boolean running;
     private static volatile boolean cancelled;
+    /** How far the download has got, kept here so a window rebuilt after a screen rebuild is honest. */
+    private static volatile int percent;
+    private static volatile String runningVersion = "";
+    /** The window that is up, and the views inside it that the download writes into. */
+    private static volatile AlertDialog window;
+    private static volatile Activity host;
+    private static volatile ProgressBar bar;
+    private static volatile TextView line;
+    /**
+     * The download he asked for before the phone's install permission was on.
+     *
+     * Tapping "Update now" without that permission used to open a settings screen and forget the
+     * request, so he had to find the notice again and tap it a second time. The request is kept
+     * here and started the moment the screen comes back with the permission on.
+     */
+    private static volatile String waitingVersion = "";
+    private static volatile String waitingAsset = "";
+    private static volatile String waitingPage = "";
+    private static volatile boolean waiting;
 
     private UpdateInstall() {}
+
+    /** Whether a download is running, so the screen knows to leave the window alone. */
+    public static boolean running() {
+        return running;
+    }
 
     /**
      * Starts the whole thing: permission, download, checks, install screen.
@@ -53,145 +77,309 @@ public final class UpdateInstall {
                     : "This release carries no update file. You can download it from the release page.");
             return;
         }
+        if (running) {
+            // one download at a time: a second tap puts the window back instead of starting another
+            showProgress(activity);
+            return;
+        }
         // Android 8 and later: installing an APK from an app needs his permission for this app.
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+            waiting = true;
+            waitingVersion = version;
+            waitingAsset = asset;
+            waitingPage = page;
             allowInstalls(activity, ar);
             return;
         }
-        if (running) return;
+        waiting = false;
         running = true;
         cancelled = false;
+        percent = 0;
+        runningVersion = version == null ? "" : version;
+        showProgress(activity);
 
+        final Activity owner = activity;
         final Handler main = new Handler(Looper.getMainLooper());
-        final LinearLayout body = new LinearLayout(activity);
-        body.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(20 * activity.getResources().getDisplayMetrics().density);
-        body.setPadding(pad, pad / 2, pad, 0);
-        final TextView line = new TextView(activity);
-        line.setText(ar ? "بنزّل التحديث…" : "Downloading the update…");
-        body.addView(line);
-        final ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        bar.setIndeterminate(true);
-        body.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        final AlertDialog progress = new AlertDialog.Builder(activity, dialogTheme(activity, ar))
-                .setTitle(ar ? "تحديث " + Numerals.apply(version) : "Updating to " + version)
-                .setView(body)
-                .setNegativeButton(ar ? "إلغاء" : "Cancel",
-                        new android.content.DialogInterface.OnClickListener() {
-                            public void onClick(android.content.DialogInterface dialog, int which) {
-                                // the worker stops on its next read and clears the flag itself, so
-                                // a second tap cannot start a download beside one still writing
-                                cancelled = true;
-                            }
-                        })
-                .create();
-        // The window belongs to the download while the download runs: a stray touch on the page
-        // behind it, or the back gesture, used to close it and leave the download going with
-        // nothing on screen to say so. Only the Cancel button ends it, and that button stops the
-        // download rather than hiding it.
-        progress.setCancelable(false);
-        progress.setCanceledOnTouchOutside(false);
-        try {
-            progress.show();
-        } catch (Throwable ignored) {
-            running = false;
-            return;
-        }
-
         final File target = new File(UpdateFiles.folder(activity), "SH-Calendar-" + safe(version) + ".apk");
         new Thread(new Runnable() {
             public void run() {
                 // the folder holds this download and nothing else: an older attempt is not a
                 // file anyone can install, and leaving it there only takes space
-                File[] old = UpdateFiles.folder(activity).listFiles();
+                File[] old = UpdateFiles.folder(owner).listFiles();
                 if (old != null) {
                     for (File file : old) {
                         if (!file.equals(target)) file.delete();
                     }
                 }
                 final String failure = download(asset, target, new Progress() {
-                    public void onProgress(final int percent) {
+                    public void onProgress(final int value) {
+                        percent = value;
                         main.post(new Runnable() {
                             public void run() {
-                                if (cancelled) return;
-                                bar.setIndeterminate(false);
-                                bar.setProgress(percent);
-                                line.setText((ar ? "بنزّل التحديث… " : "Downloading the update… ")
-                                        + Numerals.apply(String.valueOf(percent)) + "%");
+                                paint(value);
                             }
                         });
                     }
                 });
                 if (cancelled) {
                     target.delete();
+                    // a cancelled download must not leave the app thinking one is still running
+                    running = false;
+                    main.post(new Runnable() {
+                        public void run() {
+                            closeWindow();
+                        }
+                    });
                     return;
                 }
-                final String verdict = failure != null ? failure : check(activity, target);
+                final String verdict = failure != null ? failure : check(owner, target);
                 main.post(new Runnable() {
                     public void run() {
                         running = false;
-                        dismiss(progress);
+                        closeWindow();
                         if (cancelled) return;
                         if (verdict != null) {
                             target.delete();
-                            offerPage(activity, page, why(verdict, ar));
+                            failed(owner, version, asset, page, why(verdict, ar), ar);
                             return;
                         }
-                        install(activity, target);
+                        ready(owner, target, ar);
                     }
                 });
             }
         }, "update-download").start();
     }
 
-    /** Asks him to allow this app to install packages, and says where that switch lives. */
-    private static void allowInstalls(final Activity activity, boolean ar) {
-        new AlertDialog.Builder(activity, dialogTheme(activity, ar))
-                .setTitle(ar ? "محتاج إذن التثبيت" : "Permission needed")
-                .setMessage(ar
-                        ? "عشان التطبيق يثبّت التحديث بنفسه، لازم تسمح له بالتثبيت من داخل التطبيق. هفتحلك الإعدادات، دوّر على «تثبيت تطبيقات غير معروفة» وفعّلها للتطبيق ده، وبعدين ارجع جرّب تاني."
-                        : "To install the update itself, the app needs your permission to install apps. I will open the settings; turn on \"Install unknown apps\" for this app, then come back and try again.")
-                .setPositiveButton(ar ? "افتح الإعدادات" : "Open settings",
-                        new android.content.DialogInterface.OnClickListener() {
-                            public void onClick(android.content.DialogInterface dialog, int which) {
-                                try {
-                                    Intent intent = new Intent(
-                                            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                            Uri.parse("package:" + activity.getPackageName()));
-                                    activity.startActivity(intent);
-                                } catch (Throwable ignored) {
-                                    // no such screen on this phone: the release page still works
-                                }
-                            }
-                        })
-                .setNegativeButton(ar ? "لاحقاً" : "Later", null)
-                .show();
+    /**
+     * Called from the screen's onResume.
+     *
+     * It does two jobs. A download that is still running gets its window back when the screen
+     * under it was rebuilt, because a dialog belongs to the screen that showed it and a rebuilt
+     * screen takes it away. And a download that was waiting for the install permission starts the
+     * moment he comes back with that permission on.
+     */
+    public static void attach(final Activity activity) {
+        if (activity == null || activity.isFinishing()) return;
+        if (running) {
+            if (window == null || !window.isShowing() || host != activity) showProgress(activity);
+            return;
+        }
+        if (waiting) {
+            boolean allowed = Build.VERSION.SDK_INT < 26
+                    || activity.getPackageManager().canRequestPackageInstalls();
+            if (allowed) {
+                String version = waitingVersion;
+                String asset = waitingAsset;
+                String page = waitingPage;
+                waiting = false;
+                start(activity, version, asset, page);
+            }
+        }
     }
 
-    /** The file did not come, or did not come whole. The release page is the manual route. */
+    /**
+     * The download's own window: a title, a line that counts, and a bar that fills.
+     *
+     * It cannot be dismissed by a touch outside it or by the back gesture. The only thing that ends
+     * it early is the Cancel button, and that button stops the download rather than hiding it.
+     */
+    private static void showProgress(final Activity activity) {
+        final boolean ar = Settings.isArabic(activity);
+        LinearLayout body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(20 * activity.getResources().getDisplayMetrics().density);
+        body.setPadding(pad, pad / 2, pad, 0);
+        TextView text = new TextView(activity);
+        text.setText(progressLine(ar, percent));
+        body.addView(text);
+        ProgressBar progress = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        progress.setProgress(percent);
+        progress.setIndeterminate(percent <= 0);
+        body.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(activity, ar))
+                .setTitle(ar ? "تحديث " + Numerals.apply(runningVersion) : "Updating to " + runningVersion)
+                .setView(body)
+                .setNegativeButton(ar ? "إلغاء" : "Cancel",
+                        new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface d, int which) {
+                                // the worker stops on its next read and clears the flags itself, so
+                                // a second tap cannot start a download beside one still writing
+                                cancelled = true;
+                            }
+                        })
+                .create();
+        dialog.setCancelable(false);
+        dialog.setCanceledOnTouchOutside(false);
+        try {
+            dialog.show();
+        } catch (Throwable error) {
+            return;
+        }
+        window = dialog;
+        host = activity;
+        bar = progress;
+        line = text;
+    }
+
+    /** Writes the download's progress into the window that is up, whichever screen owns it. */
+    private static void paint(int value) {
+        ProgressBar progress = bar;
+        TextView text = line;
+        if (progress != null) {
+            progress.setIndeterminate(value <= 0);
+            progress.setProgress(value);
+        }
+        if (text != null) text.setText(progressLine(Settings.isArabic(text.getContext()), value));
+    }
+
+    private static String progressLine(boolean ar, int value) {
+        String counted = Numerals.apply(String.valueOf(Math.max(0, Math.min(100, value))));
+        return ar ? "بنزّل التحديث… " + counted + "%" : "Downloading the update… " + counted + "%";
+    }
+
+    /** Takes the download's window away and forgets the views inside it. */
+    private static void closeWindow() {
+        AlertDialog dialog = window;
+        window = null;
+        bar = null;
+        line = null;
+        host = null;
+        dismiss(dialog);
+    }
+
+    /** The file arrived and checked out: the window says so and the install starts from it. */
+    private static void ready(final Activity activity, final File file, final boolean ar) {
+        try {
+            AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(activity, ar))
+                    .setTitle(ar ? "التحديث نزل" : "The update is downloaded")
+                    .setMessage(ar
+                            ? "اضغط «تثبيت» وكمّل من شاشة التثبيت بتاعة التليفون."
+                            : "Tap Install and finish on the phone's own install screen.")
+                    .setPositiveButton(ar ? "تثبيت" : "Install",
+                            new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int which) {
+                                    install(activity, file);
+                                }
+                            })
+                    .setNegativeButton(ar ? "لاحقاً" : "Later", null)
+                    .create();
+            dialog.setCancelable(false);
+            dialog.setCanceledOnTouchOutside(false);
+            dialog.show();
+        } catch (Throwable error) {
+            // no screen left to show it on: the file is there, and the notice offers it again
+            install(activity, file);
+        }
+    }
+
+    /** The download did not go through: the window says why, and offers another go. */
+    private static void failed(final Activity activity, final String version, final String asset,
+                               final String page, String reason, final boolean ar) {
+        final String target = page != null && page.length() > 0 ? page : UpdateCheck.RELEASES_PAGE;
+        try {
+            AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(activity, ar))
+                    .setTitle(ar ? "التحديث ما تمّش" : "The update did not go through")
+                    .setMessage(reason + "\n\n" + (ar ? "تقدر تجرّب تاني دلوقتي، أو تنزّله بنفسك من صفحة الإصدار."
+                            : "You can try again now, or download it yourself from the release page."))
+                    .setPositiveButton(ar ? "جرّب تاني" : "Try again",
+                            new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int which) {
+                                    start(activity, version, asset, page);
+                                }
+                            })
+                    .setNeutralButton(ar ? "صفحة الإصدار" : "Release page",
+                            new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int which) {
+                                    try {
+                                        activity.startActivity(new Intent(Intent.ACTION_VIEW,
+                                                Uri.parse(target)));
+                                    } catch (Throwable ignored) {
+                                        // nothing left to offer
+                                    }
+                                }
+                            })
+                    .setNegativeButton(ar ? "إغلاق" : "Close", null)
+                    .create();
+            dialog.setCancelable(false);
+            dialog.setCanceledOnTouchOutside(false);
+            dialog.show();
+        } catch (Throwable error) {
+            Diag.record(activity, "saying the update did not go through", error);
+        }
+    }
+
+    /**
+     * Asks him to allow this app to install packages, and says where that switch lives.
+     *
+     * The window cannot be waved away, because waving it away is what left him with no download
+     * and nothing on screen to say why: the request is kept and starts as soon as the permission
+     * is on and this screen comes back.
+     */
+    private static void allowInstalls(final Activity activity, boolean ar) {
+        try {
+            AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(activity, ar))
+                    .setTitle(ar ? "محتاج إذن التثبيت" : "Permission needed")
+                    .setMessage(ar
+                            ? "عشان التطبيق يثبّت التحديث بنفسه، لازم تسمح له بالتثبيت من داخل التطبيق. هفتحلك الإعدادات، دوّر على «تثبيت تطبيقات غير معروفة» وفعّلها للتطبيق ده، وبعدين ارجع للتطبيق وهيكمّل التنزيل لوحده."
+                            : "To install the update itself, the app needs your permission to install apps. I will open the settings; turn on \"Install unknown apps\" for this app, then come back and the download continues on its own.")
+                    .setPositiveButton(ar ? "افتح الإعدادات" : "Open settings",
+                            new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int which) {
+                                    try {
+                                        Intent intent = new Intent(
+                                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                Uri.parse("package:" + activity.getPackageName()));
+                                        activity.startActivity(intent);
+                                    } catch (Throwable ignored) {
+                                        // no such screen on this phone: the release page still works
+                                    }
+                                }
+                            })
+                    .setNegativeButton(ar ? "لاحقاً" : "Later",
+                            new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int which) {
+                                    waiting = false;
+                                }
+                            })
+                    .create();
+            dialog.setCancelable(false);
+            dialog.setCanceledOnTouchOutside(false);
+            dialog.show();
+        } catch (Throwable error) {
+            Diag.record(activity, "asking for the install permission", error);
+        }
+    }
+
+    /** Nothing can be downloaded here: the release page is the manual route, and it stays up. */
     private static void offerPage(final Activity activity, final String page, String why) {
         boolean ar = Settings.isArabic(activity);
         final String target = page != null && page.length() > 0 ? page : UpdateCheck.RELEASES_PAGE;
-        new AlertDialog.Builder(activity, dialogTheme(activity, ar))
-                .setTitle(ar ? "التحديث ما تمّش" : "The update did not go through")
-                .setMessage(why + "\n\n" + (ar ? "تقدر تنزّله بنفسك من صفحة الإصدار."
-                        : "You can download it yourself from the release page."))
-                .setPositiveButton(ar ? "افتح صفحة الإصدار" : "Open the release page",
-                        new android.content.DialogInterface.OnClickListener() {
-                            public void onClick(android.content.DialogInterface dialog, int which) {
-                                try {
-                                    activity.startActivity(new Intent(Intent.ACTION_VIEW,
-                                            Uri.parse(target)));
-                                } catch (Throwable ignored) {
-                                    // nothing left to offer
+        try {
+            AlertDialog dialog = new AlertDialog.Builder(activity, dialogTheme(activity, ar))
+                    .setTitle(ar ? "التحديث ما تمّش" : "The update did not go through")
+                    .setMessage(why + "\n\n" + (ar ? "تقدر تنزّله بنفسك من صفحة الإصدار."
+                            : "You can download it yourself from the release page."))
+                    .setPositiveButton(ar ? "افتح صفحة الإصدار" : "Open the release page",
+                            new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int which) {
+                                    try {
+                                        activity.startActivity(new Intent(Intent.ACTION_VIEW,
+                                                Uri.parse(target)));
+                                    } catch (Throwable ignored) {
+                                        // nothing left to offer
+                                    }
                                 }
-                            }
-                        })
-                .setNegativeButton(ar ? "إلغاء" : "Cancel", null)
-                .show();
+                            })
+                    .setNegativeButton(ar ? "إغلاق" : "Close", null)
+                    .create();
+            dialog.setCancelable(false);
+            dialog.setCanceledOnTouchOutside(false);
+            dialog.show();
+        } catch (Throwable error) {
+            Diag.record(activity, "saying the update did not go through", error);
+        }
     }
 
     /** Opens the system installer on the downloaded file, over this app. */
