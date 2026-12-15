@@ -2837,10 +2837,11 @@ public class MainActivity extends Activity {
             keepNumerals(minuteIn);
 
             final boolean[] pm = {Time12.isPm(hour24)};
-            final TextView meridiemLabel = text(Time12.meridiem(pm[0], ar), 13, INK2, true);
-            meridiemLabel.setGravity(Gravity.CENTER);
-            final TextView amPill = twentyFour ? null : choiceButton(Time12.meridiem(false, ar), !pm[0], null);
-            final TextView pmPill = twentyFour ? null : choiceButton(Time12.meridiem(true, ar), pm[0], null);
+            // the meridiem is always something he can press, on a 12-hour phone and on a 24-hour
+            // one alike: on a 24-hour phone pressing it moves the hour by twelve, so the field and
+            // the answer can never disagree
+            final TextView amPill = choiceButton(Time12.meridiem(false, ar), !pm[0], null);
+            final TextView pmPill = choiceButton(Time12.meridiem(true, ar), pm[0], null);
 
             final LinearLayout timeRow = new LinearLayout(this);
             timeRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2853,49 +2854,45 @@ public class MainActivity extends Activity {
             minuteParams.setMargins(0, 0, dp(8), 0);
             timeRow.addView(fieldBlock(t("الدقيقة", "Minute"), minuteIn), minuteParams);
 
-            if (twentyFour) {
-                // a 24-hour field cannot be ambiguous, so the meridiem is shown, not chosen
-                timeRow.addView(fieldBlock(t("صباحاً/مساءً", "AM/PM"), meridiemLabel));
-            } else {
-                LinearLayout pills = new LinearLayout(this);
-                pills.setOrientation(LinearLayout.HORIZONTAL);
-                amPill.setPadding(dp(10), dp(9), dp(10), dp(9));
-                pmPill.setPadding(dp(10), dp(9), dp(10), dp(9));
-                LinearLayout.LayoutParams amParams = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                amParams.setMargins(0, 0, dp(6), 0);
-                pills.addView(amPill, amParams);
-                pills.addView(pmPill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT));
-                timeRow.addView(fieldBlock(t("صباحاً/مساءً", "AM/PM"), pills));
-            }
+            LinearLayout pills = new LinearLayout(this);
+            pills.setOrientation(LinearLayout.HORIZONTAL);
+            amPill.setPadding(dp(10), dp(9), dp(10), dp(9));
+            pmPill.setPadding(dp(10), dp(9), dp(10), dp(9));
+            LinearLayout.LayoutParams amParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            amParams.setMargins(0, 0, dp(6), 0);
+            pills.addView(amPill, amParams);
+            pills.addView(pmPill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            timeRow.addView(fieldBlock(t("صباحاً/مساءً", "AM/PM"), pills));
 
             final Runnable paintMeridiem = new Runnable() {
                 public void run() {
                     if (twentyFour) {
+                        // the hour is the truth here, so the pills follow what is typed
                         int typed = Numerals.parse(hourIn.getText().toString(), -1);
-                        meridiemLabel.setText(typed < 0 || typed > 23
-                                ? "" : Time12.meridiem(Time12.isPm(typed), ar));
-                        return;
+                        if (typed >= 0 && typed <= 23) pm[0] = Time12.isPm(typed);
                     }
-                    if (amPill == null || pmPill == null) return;
                     paintKind(amPill, pmPill, !pm[0]);
                 }
             };
-            if (!twentyFour) {
-                amPill.setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        pm[0] = false;
-                        paintMeridiem.run();
+            amPill.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    pm[0] = false;
+                    if (twentyFour) setHour(hourIn, Numerals.parse(hourIn.getText().toString(), 0) % 12);
+                    paintMeridiem.run();
+                }
+            });
+            pmPill.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    pm[0] = true;
+                    if (twentyFour) {
+                        int typed = Numerals.parse(hourIn.getText().toString(), 0);
+                        if (typed < 12) setHour(hourIn, typed + 12);
                     }
-                });
-                pmPill.setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        pm[0] = true;
-                        paintMeridiem.run();
-                    }
-                });
-            }
+                    paintMeridiem.run();
+                }
+            });
             hourIn.addTextChangedListener(new android.text.TextWatcher() {
                 public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
                 public void onTextChanged(CharSequence s, int start, int before, int count) { }
@@ -3079,6 +3076,13 @@ public class MainActivity extends Activity {
             toast(t(editing ? "مش قادر أفتح الموعد" : "مش قادر أفتح الإضافة",
                     editing ? "Could not open that event" : "Could not open the form"));
         }
+    }
+
+    /** Puts an hour into its field in the app's own numerals, with the cursor after it. */
+    private void setHour(EditText field, int hour) {
+        field.setText(Numerals.apply(String.valueOf(hour)));
+        android.text.Editable text = field.getText();
+        if (text != null) field.setSelection(text.length());
     }
 
     /** Whether the phone itself is set to a 24-hour clock. */
