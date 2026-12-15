@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's icon: the date card for Saturday the first, built from the same white background
+     and the same two glyphs the live date icons use, so the launcher draws it at the same size and
+     in the same form. The name is new in 2.16.34 on purpose: a launcher keys its icon cache to the
+     resource, and a resource it has never seen cannot be answered from that cache. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_cal_bg" />
+    <foreground android:drawable="@drawable/ic_face_6_01" />
+    <monochrome android:drawable="@drawable/ic_face_6_01" />
+</adaptive-icon>
