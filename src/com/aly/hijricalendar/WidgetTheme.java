@@ -18,4 +18,14 @@ public final class WidgetTheme {
             return false;
         }
     }
+
+    /**
+     * Whether the widgets should be drawn on black rather than on the dark card.
+     *
+     * Only the black choice asks for it, and it is a choice about the screen, not about the
+     * phone's mode, so it is read from the setting alone.
+     */
+    public static boolean isPure(Context context) {
+        return AppTheme.pure(Settings.theme(context));
+    }
 }

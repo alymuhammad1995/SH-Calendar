@@ -18,9 +18,21 @@ public final class AppTheme {
     /** Follow the phone. */
     public static final int AUTO = 2;
 
+    /**
+     * Dark with black behind it: the same dark text and accents on a page that is truly black, for
+     * an OLED screen where a near-black page still lights pixels up. It is a fourth choice rather
+     * than a filter over dark, because the surfaces it paints are a palette of their own.
+     */
+    public static final int PURE = 3;
+
     public static boolean dark(int setting, boolean systemDark) {
-        if (setting == 1) return true;
+        if (setting == 1 || setting == PURE) return true;
         if (setting == 0) return false;
         return systemDark;
+    }
+
+    /** Whether the choice is the black one, which is dark and black rather than dark and warm. */
+    public static boolean pure(int setting) {
+        return setting == PURE;
     }
 }

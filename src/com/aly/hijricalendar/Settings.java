@@ -132,14 +132,14 @@ public final class Settings {
         bump(context);
     }
 
-    /** Theme: 0 light, 1 dark, 2 follow the phone. */
+    /** Theme: 0 light, 1 dark, 2 follow the phone, 3 pure black. */
     public static int theme(Context context) {
         int value = prefs(context).getInt(KEY_THEME, 2);
-        return Math.max(0, Math.min(2, value));
+        return Math.max(0, Math.min(3, value));
     }
 
     public static void setTheme(Context context, int theme) {
-        prefs(context).edit().putInt(KEY_THEME, Math.max(0, Math.min(2, theme))).apply();
+        prefs(context).edit().putInt(KEY_THEME, Math.max(0, Math.min(3, theme))).apply();
         bump(context);
     }
 

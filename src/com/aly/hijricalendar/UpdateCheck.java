@@ -24,10 +24,10 @@ public final class UpdateCheck {
      */
     /** Where a person goes to see every version, used when the answer carried no link of its own. */
     public static final String RELEASES_PAGE =
-            "https://github.com/alymuhammad1995/hijri-calendar-aly/releases";
+            "https://github.com/alymuhammad1995/SH-Calendar/releases";
 
     public static final String ENDPOINT =
-            "https://api.github.com/repos/alymuhammad1995/hijri-calendar-aly/releases/latest";
+            "https://api.github.com/repos/alymuhammad1995/SH-Calendar/releases/latest";
 
     /**
      * What the caller hears back. Version and link are empty when there is nothing to show.

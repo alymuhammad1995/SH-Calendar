@@ -25,6 +25,7 @@ import com.aly.hijricalendar.Layouts;
 import com.aly.hijricalendar.Week;
 import com.aly.hijricalendar.Palette;
 import com.aly.hijricalendar.AppTheme;
+import com.aly.hijricalendar.Skin;
 import com.aly.hijricalendar.OccasionKind;
 
 import java.util.List;
@@ -120,6 +121,26 @@ public class TestSuite {
         check("dark stays dark in a light phone", AppTheme.dark(1, false), "");
         check("the third setting follows a dark phone", AppTheme.dark(AppTheme.AUTO, true), "");
         check("the third setting follows a light phone", !AppTheme.dark(AppTheme.AUTO, false), "");
+        // The fourth choice is dark that paints black, not a light theme with dark cards.
+        check("the black choice is dark on a light phone", AppTheme.dark(AppTheme.PURE, false), "");
+        check("the black choice is dark on a dark phone", AppTheme.dark(AppTheme.PURE, true), "");
+        check("only the black choice is black", AppTheme.pure(AppTheme.PURE)
+                && !AppTheme.pure(0) && !AppTheme.pure(1) && !AppTheme.pure(AppTheme.AUTO), "");
+        check("the black choice has its own number", AppTheme.PURE != AppTheme.AUTO
+                && AppTheme.PURE != 0 && AppTheme.PURE != 1, "");
+        // What the updates row says about when the last check happened. It used to hand the
+        // elapsed time to a function that reads a clock time, so a check made minutes ago came
+        // out as every day since 1970.
+        long now = System.currentTimeMillis();
+        check("a check made minutes ago reads as minutes",
+                "1 min ago".equals(Phrases.duration(now - 90L * 1000L, false)),
+                Phrases.duration(now - 90L * 1000L, false));
+        check("a check made two days ago reads as two days",
+                "2 days ago".equals(Phrases.duration(now - 2L * 86400000L, false)),
+                Phrases.duration(now - 2L * 86400000L, false));
+        check("a check made an hour ago reads in hours",
+                "3 h ago".equals(Phrases.duration(now - 3L * 3600000L, false)),
+                Phrases.duration(now - 3L * 3600000L, false));
         // The widget is laid out by the launcher, in the phone's direction, while its labels come
         // from his language setting. When those disagree the columns are flipped.
         check("a column stays where it is when the directions agree", Week.visualColumn(0, false) == 0, "");
@@ -157,6 +178,26 @@ public class TestSuite {
         check("the words around the name read on a dark card", textDark >= 4.5, "contrast " + textDark);
         check("contrast of a colour with itself is one", Palette.contrast(0xFF123456, 0xFF123456) == 1.0, "");
         check("black on white is the maximum", Math.abs(Palette.contrast(0xFF000000, 0xFFFFFFFF) - 21.0) < 0.01, "");
+
+        // The black theme is a palette of its own: a page that is truly black, cards a step away
+        // from it, and the same text and accents still above the 4.5:1 a small line needs.
+        check("the black theme's page is really black", Skin.BG == 0xFF000000, "");
+        check("the black theme's cards are a step off the page, not the same black",
+                Skin.CARD != Skin.BG && Skin.CARD != Palette.CARD_DARK, "");
+        double blackInk = Palette.contrast(Skin.INK, Skin.BG);
+        check("text reads on the black page", blackInk >= 4.5, "contrast " + blackInk);
+        double blackInk2 = Palette.contrast(Skin.INK2, Skin.CARD);
+        check("secondary text reads on a black card", blackInk2 >= 4.5, "contrast " + blackInk2);
+        double blackInk3 = Palette.contrast(Skin.INK3, Skin.CARD);
+        check("the faintest text reads on a black card", blackInk3 >= 4.5, "contrast " + blackInk3);
+        double blackTeal = Palette.contrast(Skin.TEAL, Skin.CARD);
+        check("the teal reads on a black card", blackTeal >= 4.5, "contrast " + blackTeal);
+        double blackRed = Palette.contrast(Skin.RED, Skin.CARD);
+        check("the red reads on a black card", blackRed >= 4.5, "contrast " + blackRed);
+        double blackName = Palette.contrast(Palette.NAME_BLUE_DARK, Skin.CARD);
+        check("the developer's name reads on a black card", blackName >= 4.5, "contrast " + blackName);
+        check("a hairline is visible against a black card", Skin.HAIR != Skin.CARD
+                && Skin.HAIR != Skin.BG, "");
     }
 
     /** Blue in the plain sense: more blue than red, and more blue than green. */

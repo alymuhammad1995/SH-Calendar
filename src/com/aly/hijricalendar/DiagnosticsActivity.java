@@ -45,7 +45,10 @@ public class DiagnosticsActivity extends Activity {
     }
 
     private void palette() {
-        if (WidgetTheme.isDark(this)) {
+        if (WidgetTheme.isPure(this)) {
+            BG = Skin.BG; CARD = Skin.CARD; INK = Skin.INK; INK2 = Skin.INK2; INK3 = Skin.INK3;
+            TEAL = Skin.TEAL; TEAL_WASH = Skin.TEAL_WASH; FIELD = Skin.FIELD; HAIR = Skin.HAIR;
+        } else if (WidgetTheme.isDark(this)) {
             BG = 0xFF14100F; CARD = 0xFF1E1918; INK = 0xFFFCFAF9; INK2 = 0xFFCFC7C3; INK3 = 0xFFB0A7A3;
             TEAL = 0xFF7FC0AE; TEAL_WASH = 0xFF22302C; FIELD = 0xFF261F1D; HAIR = 0xFF2E2826;
         } else {

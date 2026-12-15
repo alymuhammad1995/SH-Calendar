@@ -65,7 +65,10 @@ public class SettingsActivity extends Activity {
 
     private void palette() {
         dark = WidgetTheme.isDark(this);
-        if (dark) {
+        if (WidgetTheme.isPure(this)) {
+            BG = Skin.BG; CARD = Skin.CARD; INK = Skin.INK; INK2 = Skin.INK2; INK3 = Skin.INK3;
+            HAIR = Skin.HAIR; TEAL = Skin.TEAL; TEAL_WASH = Skin.TEAL_WASH; FIELD = Skin.FIELD;
+        } else if (dark) {
             BG = 0xFF14100F; CARD = 0xFF1E1918; INK = 0xFFFCFAF9; INK2 = 0xFFCFC7C3; INK3 = 0xFFB0A7A3;
             HAIR = 0xFF2E2826; TEAL = 0xFF7FC0AE; TEAL_WASH = 0xFF22302C; FIELD = 0xFF261F1D;
         } else {
@@ -240,11 +243,21 @@ public class SettingsActivity extends Activity {
     private View appearanceSection() {
         LinearLayout box = section(t("المظهر", "Appearance"));
 
-        String[] themes = {t("فاتح", "Light"), t("داكن", "Dark"), t("تلقائي", "Auto")};
-        box.addView(row(R.drawable.ic_set_theme, t("مظهر التطبيق", "App theme"),
-                chips(themes, Settings.theme(this), new OnPick() {
+        // Four choices now, so they get a line of their own: the label and four chips do not fit
+        // side by side on a phone, and a clipped chip is how a setting looks broken.
+        String[] themes = {t("فاتح", "Light"), t("داكن", "Dark"),
+                t("أسود تمامًا", "Pure black"), t("تلقائي", "Auto")};
+        // the setting's own numbering, kept as it was for the three that already existed
+        final int[] themeValues = {0, 1, AppTheme.PURE, AppTheme.AUTO};
+        int currentTheme = Settings.theme(this);
+        int selectedTheme = themeValues.length - 1;
+        for (int i = 0; i < themeValues.length; i++) {
+            if (themeValues[i] == currentTheme) selectedTheme = i;
+        }
+        box.addView(rowStacked(R.drawable.ic_set_theme, t("مظهر التطبيق", "App theme"),
+                chips(themes, selectedTheme, new OnPick() {
                     public void pick(int index) {
-                        Settings.setTheme(SettingsActivity.this, index);
+                        Settings.setTheme(SettingsActivity.this, themeValues[index]);
                         refreshAll();
                         rebuild();
                     }
@@ -1100,10 +1113,11 @@ public class SettingsActivity extends Activity {
         box.addView(note(t("الإصدار الحالي ", "Installed version ") + Numerals.apply(version)));
 
         long at = Settings.updateCheckedAt(this);
+        // at is the moment of the check, not how long ago it was: duration() reads a clock time,
+        // so handing it an elapsed time printed the whole era since 1970 as "20801 days ago".
         box.addView(note(at <= 0
                 ? t("لسه ما اتعملهاش تحقق.", "Not checked yet.")
-                : t("آخر تحقق ", "Last checked ")
-                        + Phrases.duration(System.currentTimeMillis() - at, ar)));
+                : t("آخر تحقق ", "Last checked ") + Phrases.duration(at, ar)));
 
         TextView check = chip(t("تحقق الآن", "Check now"), false);
         check.setOnClickListener(new View.OnClickListener() {

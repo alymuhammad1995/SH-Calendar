@@ -158,7 +158,19 @@ public class MainActivity extends Activity {
 
     private void applyPalette() {
         darkNow = shouldBeDark();
-        if (darkNow) {
+        if (WidgetTheme.isPure(this)) {
+            BG = Skin.BG;
+            CARD = Skin.CARD;
+            INK = Skin.INK;
+            INK2 = Skin.INK2;
+            INK3 = Skin.INK3;
+            HAIR = Skin.HAIR;
+            TEAL = Skin.TEAL;
+            TEAL_WASH = Skin.TEAL_WASH;
+            TEAL_TEXT = Skin.TEAL_TEXT;
+            RED = Skin.RED;
+            FIELD = Skin.FIELD;
+        } else if (darkNow) {
             BG = 0xFF14100F;
             CARD = 0xFF1E1918;
             INK = 0xFFFCFAF9;
@@ -2468,7 +2480,7 @@ public class MainActivity extends Activity {
         // The gate was armed at the end of buildUi with the generation this screen was built
         // from, so the first resume never rebuilds. Rebuilding on the first resume made the
         // screen rebuild itself forever, which is the flicker on open.
-        if (gate != null && gate.shouldRecreate(Settings.generation(this), Settings.theme(this) == 2,
+        if (gate != null && gate.shouldRecreate(Settings.generation(this), Settings.theme(this) == AppTheme.AUTO,
                 darkNow, systemIsDark())) {
             recreate();
             return;

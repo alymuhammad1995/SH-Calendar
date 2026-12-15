@@ -37,7 +37,11 @@ public class AboutActivity extends Activity {
     }
 
     private void palette() {
-        if (WidgetTheme.isDark(this)) {
+        if (WidgetTheme.isPure(this)) {
+            BG = Skin.BG; CARD = Skin.CARD; INK = Skin.INK; INK2 = Skin.INK2; INK3 = Skin.INK3;
+            TEAL = Skin.TEAL; TEAL_WASH = Skin.TEAL_WASH;
+            BLUE = Palette.NAME_BLUE_DARK;
+        } else if (WidgetTheme.isDark(this)) {
             BG = 0xFF14100F; CARD = 0xFF1E1918; INK = 0xFFFCFAF9; INK2 = Palette.TEXT_DARK; INK3 = 0xFFB0A7A3;
             TEAL = 0xFF7FC0AE; TEAL_WASH = 0xFF22302C;
             BLUE = Palette.NAME_BLUE_DARK;
@@ -95,15 +99,47 @@ public class AboutActivity extends Activity {
         return row;
     }
 
+    /**
+     * The app's real launcher icon, taken from the package rather than redrawn here.
+     *
+     * The app has no launcher activity: it shows one of 217 date cards, through whichever
+     * activity-alias is enabled, so the icon on his home screen is that alias's icon. Asking the
+     * package manager for it gives exactly the picture the launcher draws, from the same vectors
+     * and with the adaptive icon's own layers, at whatever size this card asks for.
+     */
+    private android.graphics.drawable.Drawable launcherIcon() {
+        String alias = IconSwitcher.shownAlias(this);
+        if (alias != null && alias.length() > 0) {
+            try {
+                android.graphics.drawable.Drawable icon = getPackageManager().getActivityIcon(
+                        new android.content.ComponentName(this, getPackageName() + "." + alias));
+                if (icon != null) return icon;
+            } catch (Throwable ignored) {
+                // fall through: the application icon is the same drawing without the day on it
+            }
+        }
+        try {
+            android.graphics.drawable.Drawable icon =
+                    getPackageManager().getApplicationIcon(getPackageName());
+            if (icon != null) return icon;
+        } catch (Throwable ignored) {
+            // fall through to the mark in the app's own resources
+        }
+        return getResources().getDrawable(R.drawable.ic_logo);
+    }
+
     /** The name, the version and the developer, centred under the launcher icon. */
     private View appCard() {
         LinearLayout card = card();
         card.setGravity(Gravity.CENTER_HORIZONTAL);
 
         ImageView mark = new ImageView(this);
-        // the mark is a vector, so it is sharp at any size the card asks for
-        mark.setImageResource(R.drawable.ic_logo);
-        LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(64), dp(64));
+        // The icon on his home screen, not a copy of it: the app's real launcher icon is drawn
+        // from the package, which on this app is one of the 217 date cards, with every layer the
+        // adaptive icon carries. A mark of our own is what made this card show a picture that was
+        // not the app's icon at all.
+        mark.setImageDrawable(launcherIcon());
+        LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(72), dp(72));
         markParams.setMargins(0, dp(4), 0, dp(10));
         card.addView(mark, markParams);
 

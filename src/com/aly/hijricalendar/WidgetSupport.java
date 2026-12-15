@@ -52,6 +52,18 @@ public final class WidgetSupport {
     private WidgetSupport() {}
 
     /**
+     * The card a widget is drawn on: white, the dark card, or black for the pure black theme.
+     *
+     * A widget cannot follow the app's own screen colours by itself, so the three surfaces exist
+     * as drawables and the theme picks one. The black one is a step away from the black page it
+     * sits on, the same way the screens' cards are.
+     */
+    static int backgroundFor(Context context) {
+        if (WidgetTheme.isPure(context)) return R.drawable.widget_bg_black;
+        return WidgetTheme.isDark(context) ? R.drawable.widget_bg_dark : R.drawable.widget_bg;
+    }
+
+    /**
      * Layout ids indexed [face][style]: face 0 Plex, 1 Noto, 2 Almarai; style 0 clear, 1 light,
      * 2 naskh. Only the two sans styles carry a bundled font, so naskh has one layout.
      */
@@ -253,8 +265,7 @@ public final class WidgetSupport {
             // reads as strongly as the grid instead of fading behind it
             int headerColor = dark ? W_INK_D : W_INK_L;
             int cellColor = dark ? W_INK_D : W_INK_L;
-            month.setInt(R.id.w_root, "setBackgroundResource",
-                    dark ? R.drawable.widget_bg_dark : R.drawable.widget_bg);
+            month.setInt(R.id.w_root, "setBackgroundResource", backgroundFor(context));
             month.setTextViewText(R.id.w_title, Numerals.apply(title));
             month.setTextColor(R.id.w_title, titleColor);
             // the month name sits at the leading edge of the card, as it does on the phone.
@@ -319,7 +330,7 @@ public final class WidgetSupport {
         }
 
         boolean dark = WidgetTheme.isDark(context);
-        int background = dark ? R.drawable.widget_bg_dark : R.drawable.widget_bg;
+        int background = backgroundFor(context);
 
         if (provider == WidgetStrip.class || provider == WidgetStripGreg.class) {
             RemoteViews strip = new RemoteViews(context.getPackageName(), layout);
