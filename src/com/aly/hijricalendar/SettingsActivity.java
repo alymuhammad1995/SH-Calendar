@@ -1407,6 +1407,11 @@ public class SettingsActivity extends Activity {
                     && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
             Settings.setRemindersOn(this, granted);
             ReminderScheduler.reschedule(this);
+            if (granted) {
+                // the first time reminders are switched on goes through the permission, so the
+                // battery question has to be asked here too, not only on the toggle's own path
+                promptBattery();
+            }
             if (!granted) {
                 Toast.makeText(this, t("من غير إذن الإشعارات مفيش تنبيهات. تقدر تفتحه من إعدادات التليفون في أي وقت.",
                         "Without the notification permission there are no reminders. You can turn it on in the phone's settings any time."),
