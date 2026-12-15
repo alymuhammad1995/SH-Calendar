@@ -99,59 +99,6 @@ public class AboutActivity extends Activity {
         return row;
     }
 
-    /**
-     * The app's fixed icon, drawn here rather than asked for: the white date tile with the weekday
-     * word and the day number, the same picture in every version.
-     *
-     * Not getApplicationIcon(): that hands back the adaptive icon already masked with the phone's
-     * own default shape, which on his phone is a circle, while his launcher draws the same icon as
-     * a rounded square. The two layers are drawn into a bitmap here instead, cropped the way a
-     * launcher crops them - the central 72dp of the 108dp canvas - and the card puts its own frame
-     * round them, so the two places agree.
-     */
-    private android.graphics.drawable.Drawable launcherIcon() {
-        try {
-            // Everything here is in pixels, and Drawable.setBounds takes pixels too. Scaling the
-            // canvas and then handing the layers 108 as if it were a pixel size is what drew the
-            // artwork at its own 108dp size inside a 72dp tile: 1.5x too large, with the top of
-            // the word outside the tile. Composite at the canvas's real pixel size, then crop.
-            int tile = Math.round(dp(72) * 2);          // the tile, twice the card's size
-            int canvasPx = Math.round(tile * 108f / 72f);   // the adaptive icon's own canvas
-            int offset = Math.round((canvasPx - tile) / 2f); // the 18dp a launcher crops away
-            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
-                    tile, tile, android.graphics.Bitmap.Config.ARGB_8888);
-            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
-            canvas.drawColor(0xFFFFFFFF);              // @drawable/ic_cal_bg, the white tile
-            canvas.translate(-offset, -offset);
-            // The two glyph layers drawn one by one rather than through the layer-list: a vector
-            // scales to the bounds it is given, with no gravity and no intrinsic size in the way,
-            // so the size on the canvas is exactly the size asked for.
-            android.graphics.drawable.Drawable word = getResources().getDrawable(R.drawable.ic_vword_sat);
-            android.graphics.drawable.Drawable number = getResources().getDrawable(R.drawable.ic_vnum_01);
-            word.setBounds(0, 0, canvasPx, canvasPx);
-            number.setBounds(0, 0, canvasPx, canvasPx);
-            word.draw(canvas);
-            number.draw(canvas);
-            return new android.graphics.drawable.BitmapDrawable(getResources(), bitmap);
-        } catch (Throwable ignored) {
-            // fall through to the package's own icon, and then to the mark in our resources
-        }
-        try {
-            android.graphics.drawable.Drawable icon =
-                    getPackageManager().getApplicationIcon(getPackageName());
-            if (icon != null) return icon;
-        } catch (Throwable ignored) {
-            // fall through
-        }
-        return getResources().getDrawable(R.drawable.ic_logo);
-    }
-
-    /**
-     * The corner of the card's icon, as a share of its width: the rounded square a launcher draws
-     * an adaptive icon in, 16.2 of 72. The date cards' own 22 of 48 is far rounder than this -
-     * almost a circle - which is the shape he asked to be rid of.
-     */
-    private static final float ICON_CORNER = 22.5f / 100f;
 
     /** The name, the version and the developer, centred under the launcher icon. */
     private View appCard() {
@@ -159,20 +106,12 @@ public class AboutActivity extends Activity {
         card.setGravity(Gravity.CENTER_HORIZONTAL);
 
         ImageView mark = new ImageView(this);
-        // The icon on his home screen, not a copy of it: the app's real launcher icon is drawn
-        // from the package, which on this app is one of the 217 date cards, with every layer the
-        // adaptive icon carries. A mark of our own is what made this card show a picture that was
-        // not the app's icon at all.
-        mark.setImageDrawable(launcherIcon());
-        // The launcher's frame, drawn here: a rounded square. Clipping the bitmap keeps the shape
-        // the same on every phone, whatever shape that phone masks its own icons with.
-        mark.setClipToOutline(true);
-        mark.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            public void getOutline(android.view.View view, android.graphics.Outline outline) {
-                float r = view.getWidth() * ICON_CORNER;
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
-            }
-        });
+        // The app's own date tile, shipped as one PNG per density and drawn at its native size:
+        // 72dp of white with the weekday word and the day number, in the rounded square a launcher
+        // uses. Nothing is drawn at runtime and nothing is scaled, so the card shows exactly the
+        // pixels that were measured. This is the About card's own copy: the launcher icon and the
+        // 217 day aliases are untouched.
+        mark.setImageResource(R.drawable.ic_about_card);
         LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(72), dp(72));
         markParams.setMargins(0, dp(4), 0, dp(10));
         card.addView(mark, markParams);
