@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The reminder row draws its own surface, so the row reads the same in a light shade and a dark
+     one and no colour is inherited from a theme we do not control. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#E6191B1E" />
+    <corners android:radius="16dp" />
+</shape>

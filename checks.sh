@@ -39,5 +39,12 @@ if unzip -p "$APK" classes.dex | grep -aq "BigPictureStyle"; then
   echo "the apk still uses a picture style"; exit 1
 fi
 echo "one icon in the row: no setLargeIcon and no picture style in the apk"
+# The reminder row is drawn by the app, so its left mark cannot be an icon the phone kept from an
+# older build. Both halves are read back from the artifact: the layout and the call that uses it.
+unzip -l "$APK" | grep -q "res/layout/notif_row.xml" \
+  || { echo "the apk has no notif_row layout, so the row is back to the system's icon slot"; exit 1; }
+unzip -p "$APK" classes.dex | grep -aq "setCustomContentView" \
+  || { echo "the apk never sets a custom content view, so the row is not ours"; exit 1; }
+echo "the reminder row is drawn by the app: notif_row layout present and used"
 echo "reminder, backup and update receivers are in the apk"
 echo "all checks passed"
