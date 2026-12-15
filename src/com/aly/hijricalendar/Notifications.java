@@ -24,12 +24,13 @@ public final class Notifications {
     private static final int ID_BASE = 4000;
     private static final int MISSED_ID = 4002;
     private static final int EVENT_ID_BASE = 5000;
+    private static final int PROBLEM_ID = 4003;
 
     /**
      * The mark on every notification, on every channel: the app's own icon, not a bell. A small
      * icon is drawn as a silhouette, so it is the launcher's shape in one colour.
      */
-    private static final int SMALL_ICON = R.drawable.ic_stat_mark;
+    private static final int SMALL_ICON = R.drawable.ic_stat_sh;
 
     private Notifications() {}
 
@@ -77,7 +78,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, BACKUP_CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON)
+            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
                     .setContentTitle(title == null || title.length() == 0
                             ? (ar ? "النسخة الاحتياطية وقفت" : "The backup stopped") : title)
                     .setContentText(ar ? "افتح الإعدادات ووصّل الحساب تاني عشان النسخة ترجع."
@@ -129,7 +130,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, UPDATE_CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON)
+            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
                     .setContentTitle(title)
                     .setContentText(body)
                     .setOnlyAlertOnce(true)
@@ -139,6 +140,29 @@ public final class Notifications {
             if (manager != null) manager.notify(UPDATE_ID, builder.build());
         } catch (Throwable error) {
             Diag.record(context, "saying there is a new version", error);
+        }
+    }
+
+    /**
+     * The app's own launcher icon, as a picture.
+     *
+     * A shade draws the small icon as a silhouette, and some of them draw the app's icon beside it
+     * instead of the silhouette. Handing them the launcher icon itself means both ways end up
+     * showing the mark the home screen shows.
+     */
+    static android.graphics.Bitmap appIcon(Context context) {
+        try {
+            android.graphics.drawable.Drawable drawable =
+                    context.getPackageManager().getApplicationIcon(context.getPackageName());
+            int size = Math.max(48, Math.round(48 * context.getResources().getDisplayMetrics().density));
+            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(size, size,
+                    android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+            drawable.setBounds(0, 0, size, size);
+            drawable.draw(canvas);
+            return bitmap;
+        } catch (Throwable error) {
+            return null;
         }
     }
 
@@ -187,7 +211,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON)
+            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
                     .setContentTitle(title)
                     .setContentText(late)
                     .setStyle(new Notification.BigTextStyle().bigText(late + "\n" + lines))
@@ -225,18 +249,102 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON)
+            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
                     .setContentTitle(item.title.length() == 0 ? (ar ? "موعد" : "Event") : item.title)
                     .setContentText(Phrases.join(ar, when, date))
                     .setStyle(new Notification.BigTextStyle().bigText(Phrases.join(ar, when, date)))
                     .setAutoCancel(true)
                     .setContentIntent(tap);
+            // two answers, and neither of them changes the calendar on one tap
+            builder.addAction(ReminderReceiver.deleteAsk(context, item.eventId, id,
+                    ar ? "احذف" : "Delete"));
+            builder.addAction(ReminderReceiver.leave(context, id, ar ? "سيبها" : "Leave it"));
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager == null) return false;
             manager.notify(id, builder.build());
             return true;
         } catch (Throwable error) {
             Diag.record(context, "posting an event reminder", error);
+            return false;
+        }
+    }
+
+    static final int PROBLEM_UNREADABLE = 1;
+    static final int PROBLEM_READ_ONLY = 2;
+    static final int PROBLEM_REFUSED = 3;
+
+    /**
+     * The reminder becomes its own question: delete this event, or leave it.
+     *
+     * It replaces the reminder in the same slot rather than stacking beside it, so answering it
+     * answers the thing that rang, and nothing is deleted until the yes is pressed.
+     */
+    public static boolean showEventConfirm(Context context, EventEdit.Record record, int notificationId) {
+        try {
+            ensureChannel(context);
+            if (!allowed(context)) return false;
+            boolean ar = Settings.isArabic(context);
+            String name = record.title == null || record.title.length() == 0
+                    ? (ar ? "الموعد ده" : "this event") : record.title;
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(context, CHANNEL)
+                    : new Notification.Builder(context);
+            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
+                    .setContentTitle(ar ? "تحذف «" + name + "»؟" : "Delete \"" + name + "\"?")
+                    .setContentText(ar ? "هيتشال من التقويم اللي هو فيه، ومعاه تنبيهه."
+                            : "It is removed from the calendar it is in, and so is its reminder.")
+                    .setStyle(new Notification.BigTextStyle().bigText(ar
+                            ? "هيتشال من التقويم اللي هو فيه، ومعاه تنبيهه. مفيش حاجة تانية هتتغير."
+                            : "It is removed from the calendar it is in, and so is its reminder. Nothing else changes."))
+                    .setAutoCancel(true);
+            builder.addAction(ReminderReceiver.deleteYes(context, record.eventId, notificationId,
+                    ar ? "أيوة، احذف" : "Yes, delete"));
+            builder.addAction(ReminderReceiver.leave(context, notificationId, ar ? "لا" : "No"));
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager == null) return false;
+            manager.notify(notificationId, builder.build());
+            return true;
+        } catch (Throwable error) {
+            Diag.record(context, "asking whether to delete an event", error);
+            return false;
+        }
+    }
+
+    /** What the app says when the delete cannot happen, or the calendar refused it. */
+    public static boolean showEventProblem(Context context, String title, int problem, String reason) {
+        try {
+            ensureChannel(context);
+            if (!allowed(context)) return false;
+            boolean ar = Settings.isArabic(context);
+            String name = title == null || title.length() == 0 ? "" : title;
+            String message;
+            if (problem == PROBLEM_READ_ONLY) {
+                message = ar
+                        ? "الموعد في تقويم التطبيق مش مسموح له يكتب فيه، فمش هينفع يتحذف من هنا."
+                        : "The event is in a calendar this app is not allowed to write to, so it cannot be deleted here.";
+            } else if (problem == PROBLEM_REFUSED) {
+                message = ar ? "التقويم مارضيش يحذف. اللي رجع منه: " + reason
+                        : "The calendar refused the delete. What it returned: " + reason;
+            } else {
+                message = ar ? "الموعد مش موجود في التقويم دلوقتي."
+                        : "The event is not in the calendar any more.";
+            }
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(context, CHANNEL)
+                    : new Notification.Builder(context);
+            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
+                    .setContentTitle(name.length() == 0 ? (ar ? "مفيش حذف" : "Nothing was deleted")
+                            : name + " — " + (ar ? "مفيش حذف" : "nothing was deleted"))
+                    .setContentText(message)
+                    .setStyle(new Notification.BigTextStyle().bigText(message))
+                    .setOnlyAlertOnce(true)
+                    .setAutoCancel(true);
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager == null) return false;
+            manager.notify(PROBLEM_ID, builder.build());
+            return true;
+        } catch (Throwable error) {
+            Diag.record(context, "saying why an event was not deleted", error);
             return false;
         }
     }
@@ -275,7 +383,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(SMALL_ICON)
+            builder.setSmallIcon(SMALL_ICON).setLargeIcon(appIcon(context))
                     .setContentTitle(name)
                     .setContentText(Phrases.join(ar, when, date))
                     .setStyle(new Notification.BigTextStyle().bigText(Phrases.join(ar, when, date)))

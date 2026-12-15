@@ -5,6 +5,7 @@ import com.aly.hijricalendar.AccountChoice;
 import com.aly.hijricalendar.Phrases;
 import com.aly.hijricalendar.EventDraft;
 import com.aly.hijricalendar.Numerals;
+import com.aly.hijricalendar.Time12;
 import com.aly.hijricalendar.OccasionMarker;
 import com.aly.hijricalendar.SearchIndex;
 import com.aly.hijricalendar.PersonalEntries;
@@ -446,6 +447,22 @@ public class TestSuite {
         readOnly.add(cals.get(0));
         check("with no writable calendar there is no default", CalendarChoices.defaultIndex(readOnly) == -1);
         check("no calendars means no default", CalendarChoices.defaultIndex(null) == -1);
+
+        // ---- the hour is said the way the phone says it
+        check("midnight reads as 12 on a 12-hour clock", Time12.displayHour(0) == 12);
+        check("one in the afternoon reads as 1", Time12.displayHour(13) == 1);
+        check("noon reads as 12", Time12.displayHour(12) == 12);
+        check("midnight is before noon", !Time12.isPm(0) && !Time12.isPm(11));
+        check("noon is afternoon", Time12.isPm(12) && Time12.isPm(23));
+        check("12 AM is midnight", Time12.to24(12, false) == 0);
+        check("12 PM is noon", Time12.to24(12, true) == 12);
+        check("1 PM is 13", Time12.to24(1, true) == 13);
+        check("11 PM is 23", Time12.to24(11, true) == 23);
+        check("a 24-hour clock is printed as it is", Time12.clock(19, 13, false, true).equals("19:13"));
+        check("a 12-hour clock carries its meridiem", Time12.clock(19, 13, false, false).equals("7:13 PM"));
+        check("midnight on a 12-hour clock is 12:05 AM", Time12.clock(0, 5, false, false).equals("12:05 AM"));
+        check("the meridiem speaks the app's language",
+                Time12.meridiem(true, true).equals("\u0645") && Time12.meridiem(false, true).equals("\u0635"));
 
         // ---- the phone holds copies of one calendar, and the list shows one row
         java.util.List<CalendarChoices.Calendar> copies = new java.util.ArrayList<CalendarChoices.Calendar>();

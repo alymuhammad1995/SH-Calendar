@@ -229,8 +229,8 @@ public class MainActivity extends Activity {
 
         page.addView(titleBlock());
         page.addView(todayCard());
-        if (Settings.showEvents(this) && HijriCalendarSync.hasRead(this)) page.addView(eventsCard());
         page.addView(monthCard());
+        if (Settings.showEvents(this) && HijriCalendarSync.hasRead(this)) page.addView(eventsCard());
         page.addView(converterCard());
         page.addView(searchCard());
         page.addView(personalCard());
@@ -439,8 +439,9 @@ public class MainActivity extends Activity {
             return card;
         }
         int shown = 0;
-        for (CalendarReader.Event event : events) {
-            if (shown >= 5) break;
+        for (final CalendarReader.Event event : events) {
+            // every event of the day: the card used to stop at five, and the sixth was the one
+            // he had just made, so a real event read as a lost one
             if (shown > 0) card.addView(rule());   // a divider between rows, never after the last
             shown++;
 
@@ -465,12 +466,18 @@ public class MainActivity extends Activity {
             if (!event.allDay) {
                 java.util.Calendar clock = java.util.Calendar.getInstance();
                 clock.setTimeInMillis(event.startMillis);
-                TextView when = text(Numerals.apply(String.format("%02d:%02d",
-                        clock.get(java.util.Calendar.HOUR_OF_DAY), clock.get(java.util.Calendar.MINUTE))),
-                        12, INK2, false);
+                // the clock the phone uses, so a row and the form that made it agree
+                TextView when = text(Time12.clock(clock.get(java.util.Calendar.HOUR_OF_DAY),
+                        clock.get(java.util.Calendar.MINUTE), ar, twentyFourHour()), 12, INK2, false);
                 when.setPadding(dp(10), 0, 0, 0);
                 row.addView(when);
             }
+            // the row is the event: tapping it opens the record behind it
+            row.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    openEvent(event);
+                }
+            });
             card.addView(row);
         }
         return card;
@@ -2680,6 +2687,74 @@ public class MainActivity extends Activity {
     }
 
     private void showAddEvent() {
+        showEventForm(null);
+    }
+
+    /**
+     * A row in the events card, tapped: read the record behind it, then the same form filled in.
+     *
+     * The read happens on the worker because it is a provider query, and it is addressed by the
+     * event's id, so the row that opens is the row that was tapped.
+     */
+    private void openEvent(final CalendarReader.Event event) {
+        if (event == null || event.eventId < 0) return;
+        if (!HijriCalendarSync.hasWrite(this)) {
+            toast(t("محتاج إذن التقويم عشان تعدّل موعد",
+                    "The app needs calendar permission before it can change an event"));
+            return;
+        }
+        final EventEdit.Record[] holder = new EventEdit.Record[1];
+        Work.submit("event-read", new Work.Job() {
+            public void run() {
+                holder[0] = EventEdit.read(MainActivity.this, event.eventId);
+            }
+        }, new Work.Job() {
+            public void run() {
+                EventEdit.Record record = holder[0];
+                if (record == null || record.failure != null) {
+                    say(t("مش قادر أقرا الموعد ده", "That event could not be read"),
+                            t("الموعد مش موجود في التقويم دلوقتي. جرّب تحدّث الشاشة.",
+                                    "The event is not in the calendar right now. Open the screen again."));
+                    return;
+                }
+                if (record.recurring) {
+                    say(t("الموعد ده بيتكرر", "This event repeats"),
+                            t("المواعيد اللي بتتكرر بتتعدل من تطبيق التقويم نفسه، عشان التعديل ميمسحش باقي التكرار.",
+                                    "A repeating event has to be changed in your calendar app, so one change does not wipe the rest of the series."));
+                    return;
+                }
+                if (!record.writable) {
+                    say(t("التقويم ده مش بيتعدّل", "That calendar is read only"),
+                            t("الموعد في تقويم التطبيق مش مسموح له يكتب فيه، فمش هينفع يتعدّل من هنا.",
+                                    "The event is in a calendar this app is not allowed to write to, so it cannot be changed here."));
+                    return;
+                }
+                showEventForm(record);
+            }
+        });
+    }
+
+    /** A plain answer in the app's own dialog, for the cases a form cannot serve. */
+    private void say(String title, String message) {
+        try {
+            dialogBuilder().setTitle(title).setMessage(message)
+                    .setPositiveButton(t("تمام", "OK"), null).show();
+        } catch (Throwable error) {
+            toast(message);
+        }
+    }
+
+    /**
+     * The event form, for a new event or for one that was tapped.
+     *
+     * Everything on it is something the app can write back: the name, the day, the hour and the
+     * minute, whether it takes the whole day, the reminder, and the calendar it lives in. The hour
+     * is said the way the phone says it - a 12-hour field with a meridiem when the phone is on a
+     * 12-hour clock, a 24-hour field with the meridiem shown beside it when it is not - so a time
+     * is never ambiguous.
+     */
+    private void showEventForm(final EventEdit.Record existing) {
+        final boolean editing = existing != null;
         if (!HijriCalendarSync.hasRead(this) || !HijriCalendarSync.hasWrite(this)) {
             toast(t("محتاج إذن التقويم الأول عشان تضيف موعد",
                     "The app needs calendar permission before it can add an event"));
@@ -2697,9 +2772,20 @@ public class MainActivity extends Activity {
             // every copy would push his real calendars off the picker
             final List<CalendarChoices.Calendar> writable = CalendarChoices.unique(canWrite, appCalendarIds(all));
             int defaultIndex = CalendarChoices.defaultIndex(writable, Settings.account(this));
+            if (editing) {
+                for (int i = 0; i < writable.size(); i++) {
+                    if (writable.get(i).id == existing.calendarId) defaultIndex = i;
+                }
+            }
             if (defaultIndex < 0) {
                 toast(t("مفيش تقويم تقدر تضيف فيه مواعيد على التليفون",
                         "There is no calendar on this phone the app can add events to"));
+                return;
+            }
+
+            final int formDay = editing ? EventEdit.dayOf(existing) : selectedReal;
+            if (formDay <= 0) {
+                toast(t("مش قادر أفتح الموعد ده", "That event could not be opened"));
                 return;
             }
 
@@ -2711,18 +2797,20 @@ public class MainActivity extends Activity {
             card.setBackground(round(CARD, 20, 0, 0));
             card.setPadding(dp(20), dp(18), dp(20), dp(14));
 
-            TextView heading = text(t("موعد جديد", "New event"), 18, INK, true);
+            TextView heading = text(editing ? t("تعديل موعد", "Edit event") : t("موعد جديد", "New event"),
+                    18, INK, true);
             heading.setPadding(0, 0, 0, dp(4));
             card.addView(heading);
 
-            int[] h = HijriCal.fromDayNumber(selectedReal + adjust);
-            int[] g = HijriCal.dayNumberToGreg(selectedReal);
-            TextView dayLine = text(HijriCal.weekdayName(selectedReal, ar) + " " + HijriCal.formatHijri(h, ar)
+            int[] h = HijriCal.fromDayNumber(formDay + adjust);
+            int[] g = HijriCal.dayNumberToGreg(formDay);
+            TextView dayLine = text(HijriCal.weekdayName(formDay, ar) + " " + HijriCal.formatHijri(h, ar)
                     + Phrases.mid(ar) + HijriCal.formatGreg(g, ar), 12, INK2, false);
             dayLine.setPadding(0, 0, 0, dp(14));
             card.addView(dayLine);
 
             final EditText titleIn = fieldInput(t("اسم الموعد", "Event name"), InputType.TYPE_CLASS_TEXT);
+            if (editing) titleIn.setText(existing.title);
             card.addView(fieldBlock(t("اسم الموعد", "Event name"), titleIn));
 
             final CheckBox allDay = new CheckBox(this);
@@ -2732,15 +2820,27 @@ public class MainActivity extends Activity {
             allDay.setTypeface(Fonts.ofText(this, allDay.getText().toString(), false,
                     Settings.weight(this), style));
             allDay.setButtonTintList(android.content.res.ColorStateList.valueOf(TEAL));
+            if (editing) allDay.setChecked(existing.allDay);
 
+            // the hour is said the way the phone says it
+            final boolean twentyFour = android.text.format.DateFormat.is24HourFormat(this);
             java.util.Calendar now = java.util.Calendar.getInstance();
-            int nextHour = Math.min(23, now.get(java.util.Calendar.HOUR_OF_DAY) + 1);
+            int hour24 = editing ? hourOf(existing.startMillis)
+                    : Math.min(23, now.get(java.util.Calendar.HOUR_OF_DAY) + 1);
+            int minute = editing ? minuteOf(existing.startMillis) : 0;
+
             final EditText hourIn = fieldInput(t("الساعة", "Hour"), InputType.TYPE_CLASS_NUMBER);
             final EditText minuteIn = fieldInput(t("الدقيقة", "Minute"), InputType.TYPE_CLASS_NUMBER);
-            hourIn.setText(Numerals.apply(String.format("%02d", nextHour)));
-            minuteIn.setText(Numerals.apply("00"));
+            hourIn.setText(Numerals.apply(String.valueOf(twentyFour ? hour24 : Time12.displayHour(hour24))));
+            minuteIn.setText(Numerals.apply(minute < 10 ? "0" + minute : String.valueOf(minute)));
             keepNumerals(hourIn);
             keepNumerals(minuteIn);
+
+            final boolean[] pm = {Time12.isPm(hour24)};
+            final TextView meridiemLabel = text(Time12.meridiem(pm[0], ar), 13, INK2, true);
+            meridiemLabel.setGravity(Gravity.CENTER);
+            final TextView amPill = twentyFour ? null : choiceButton(Time12.meridiem(false, ar), !pm[0], null);
+            final TextView pmPill = twentyFour ? null : choiceButton(Time12.meridiem(true, ar), pm[0], null);
 
             final LinearLayout timeRow = new LinearLayout(this);
             timeRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2748,8 +2848,62 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             hourParams.setMargins(0, 0, dp(8), 0);
             timeRow.addView(fieldBlock(t("الساعة", "Hour"), hourIn), hourParams);
-            timeRow.addView(fieldBlock(t("الدقيقة", "Minute"), minuteIn),
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams minuteParams = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            minuteParams.setMargins(0, 0, dp(8), 0);
+            timeRow.addView(fieldBlock(t("الدقيقة", "Minute"), minuteIn), minuteParams);
+
+            if (twentyFour) {
+                // a 24-hour field cannot be ambiguous, so the meridiem is shown, not chosen
+                timeRow.addView(fieldBlock(t("صباحاً/مساءً", "AM/PM"), meridiemLabel));
+            } else {
+                LinearLayout pills = new LinearLayout(this);
+                pills.setOrientation(LinearLayout.HORIZONTAL);
+                amPill.setPadding(dp(10), dp(9), dp(10), dp(9));
+                pmPill.setPadding(dp(10), dp(9), dp(10), dp(9));
+                LinearLayout.LayoutParams amParams = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                amParams.setMargins(0, 0, dp(6), 0);
+                pills.addView(amPill, amParams);
+                pills.addView(pmPill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+                timeRow.addView(fieldBlock(t("صباحاً/مساءً", "AM/PM"), pills));
+            }
+
+            final Runnable paintMeridiem = new Runnable() {
+                public void run() {
+                    if (twentyFour) {
+                        int typed = Numerals.parse(hourIn.getText().toString(), -1);
+                        meridiemLabel.setText(typed < 0 || typed > 23
+                                ? "" : Time12.meridiem(Time12.isPm(typed), ar));
+                        return;
+                    }
+                    if (amPill == null || pmPill == null) return;
+                    paintKind(amPill, pmPill, !pm[0]);
+                }
+            };
+            if (!twentyFour) {
+                amPill.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        pm[0] = false;
+                        paintMeridiem.run();
+                    }
+                });
+                pmPill.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        pm[0] = true;
+                        paintMeridiem.run();
+                    }
+                });
+            }
+            hourIn.addTextChangedListener(new android.text.TextWatcher() {
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+                public void onTextChanged(CharSequence s, int start, int before, int count) { }
+                public void afterTextChanged(android.text.Editable s) {
+                    paintMeridiem.run();
+                }
+            });
+            paintMeridiem.run();
 
             LinearLayout allDayRow = new LinearLayout(this);
             allDayRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2758,6 +2912,7 @@ public class MainActivity extends Activity {
             allDayRow.addView(allDay);
             card.addView(allDayRow);
             card.addView(timeRow);
+            timeRow.setVisibility(allDay.isChecked() ? View.GONE : View.VISIBLE);
 
             allDay.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
                 public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
@@ -2765,13 +2920,28 @@ public class MainActivity extends Activity {
                 }
             });
 
+            final int[] choices;
+            if (editing && !EventDraft.isAllowedReminder(existing.reminderMinutes)) {
+                // a reminder the app does not offer is kept rather than quietly changed
+                choices = new int[EventDraft.REMINDER_CHOICES.length + 1];
+                System.arraycopy(EventDraft.REMINDER_CHOICES, 0, choices, 0, EventDraft.REMINDER_CHOICES.length);
+                choices[choices.length - 1] = existing.reminderMinutes;
+            } else {
+                choices = EventDraft.REMINDER_CHOICES;
+            }
             final Spinner reminderSpin = new Spinner(this);
-            String[] reminderLabels = new String[EventDraft.REMINDER_CHOICES.length];
+            String[] reminderLabels = new String[choices.length];
             for (int i = 0; i < reminderLabels.length; i++) {
-                reminderLabels[i] = EventDraft.reminderLabel(EventDraft.REMINDER_CHOICES[i], ar);
+                reminderLabels[i] = EventDraft.reminderLabel(choices[i], ar);
             }
             reminderSpin.setAdapter(styledAdapter(reminderLabels));
-            reminderSpin.setSelection(3);
+            int reminderAt = 3;
+            if (editing) {
+                for (int i = 0; i < choices.length; i++) {
+                    if (choices[i] == existing.reminderMinutes) reminderAt = i;
+                }
+            }
+            reminderSpin.setSelection(Math.max(0, Math.min(choices.length - 1, reminderAt)));
             card.addView(spinnerBlock(t("التنبيه", "Reminder"), reminderSpin));
 
             final Spinner calendarSpin = new Spinner(this);
@@ -2787,8 +2957,21 @@ public class MainActivity extends Activity {
 
             LinearLayout actions = new LinearLayout(this);
             actions.setOrientation(LinearLayout.HORIZONTAL);
-            actions.setGravity(Gravity.END);
+            actions.setGravity(Gravity.CENTER_VERTICAL);
             actions.setPadding(0, dp(16), 0, 0);
+            if (editing) {
+                TextView delete = choiceButton(t("حذف", "Delete"), false, new View.OnClickListener() {
+                    public void onClick(View v) {
+                        confirmDelete(existing, holder[0]);
+                    }
+                });
+                delete.setPadding(dp(14), dp(9), dp(14), dp(9));
+                actions.addView(delete, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            View spacer = new View(this);
+            actions.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
             TextView cancel = choiceButton(t("إلغاء", "Cancel"), false, new View.OnClickListener() {
                 public void onClick(View v) {
                     if (holder[0] != null) holder[0].dismiss();
@@ -2799,30 +2982,44 @@ public class MainActivity extends Activity {
                 public void onClick(View v) {
                     CalendarChoices.Calendar target = writable.get(calendarSpin.getSelectedItemPosition());
                     boolean isAllDay = allDay.isChecked();
-                    int reminderMinutes = EventDraft.REMINDER_CHOICES[reminderSpin.getSelectedItemPosition()];
+                    int reminderMinutes = choices[reminderSpin.getSelectedItemPosition()];
                     long startMillis;
                     long endMillis;
                     if (isAllDay) {
-                        startMillis = selectedReal * 86400000L;
+                        startMillis = formDay * 86400000L;
                         endMillis = startMillis + 86400000L;
                     } else {
-                        int hour;
-                        int minute;
+                        int typedHour;
+                        int typedMinute;
                         try {
-                            hour = Numerals.parse(hourIn.getText().toString(), -1);
-                            minute = Numerals.parse(minuteIn.getText().toString(), -1);
+                            typedHour = Numerals.parse(hourIn.getText().toString(), -1);
+                            typedMinute = Numerals.parse(minuteIn.getText().toString(), -1);
                         } catch (Throwable bad) {
                             toast(t("اكتب الساعة والدقيقة أرقام", "Hour and minute must be numbers"));
                             return;
                         }
-                        if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+                        int hour;
+                        if (twentyFour) {
+                            if (typedHour < 0 || typedHour > 23) {
+                                toast(t("الساعة لازم تكون من 0 لـ 23", "The hour has to be between 0 and 23"));
+                                return;
+                            }
+                            hour = typedHour;
+                        } else {
+                            if (typedHour < 1 || typedHour > 12) {
+                                toast(t("الساعة لازم تكون من 1 لـ 12", "The hour has to be between 1 and 12"));
+                                return;
+                            }
+                            hour = Time12.to24(typedHour, pm[0]);
+                        }
+                        if (typedMinute < 0 || typedMinute > 59) {
                             toast(t("الوقت مش صح", "That time is not valid"));
                             return;
                         }
                         java.util.Calendar when = java.util.Calendar.getInstance();
-                        when.setTimeInMillis(selectedReal * 86400000L + 12 * 3600000L);
+                        when.setTimeInMillis(formDay * 86400000L + 12 * 3600000L);
                         when.set(java.util.Calendar.HOUR_OF_DAY, hour);
-                        when.set(java.util.Calendar.MINUTE, minute);
+                        when.set(java.util.Calendar.MINUTE, typedMinute);
                         when.set(java.util.Calendar.SECOND, 0);
                         startMillis = when.getTimeInMillis();
                         endMillis = startMillis + 3600000L;
@@ -2839,12 +3036,18 @@ public class MainActivity extends Activity {
                         return;
                     }
                     if (problem != EventDraft.OK) {
-                        toast(t("مش قادر أضيف الموعد في التقويم ده",
-                                "The app cannot add an event to that calendar"));
+                        toast(t(editing ? "مش قادر أحفظ التعديل في التقويم ده"
+                                        : "مش قادر أضيف الموعد في التقويم ده",
+                                editing ? "The app cannot save into that calendar"
+                                        : "The app cannot add an event to that calendar"));
                         return;
                     }
                     if (holder[0] != null) holder[0].dismiss();
-                    writeEvent(draft);
+                    if (editing) {
+                        saveEvent(existing, draft);
+                    } else {
+                        writeEvent(draft);
+                    }
                 }
             });
             save.setPadding(dp(20), dp(9), dp(20), dp(9));
@@ -2873,8 +3076,90 @@ public class MainActivity extends Activity {
             holder[0] = dialog;
             dialog.show();
         } catch (Throwable error) {
-            toast(t("مش قادر أفتح الإضافة", "Could not open the form"));
+            toast(t(editing ? "مش قادر أفتح الموعد" : "مش قادر أفتح الإضافة",
+                    editing ? "Could not open that event" : "Could not open the form"));
         }
+    }
+
+    /** Whether the phone itself is set to a 24-hour clock. */
+    private boolean twentyFourHour() {
+        return android.text.format.DateFormat.is24HourFormat(this);
+    }
+
+    private int hourOf(long millis) {
+        java.util.Calendar moment = java.util.Calendar.getInstance();
+        moment.setTimeInMillis(millis);
+        return moment.get(java.util.Calendar.HOUR_OF_DAY);
+    }
+
+    private int minuteOf(long millis) {
+        java.util.Calendar moment = java.util.Calendar.getInstance();
+        moment.setTimeInMillis(millis);
+        return moment.get(java.util.Calendar.MINUTE);
+    }
+
+    /** Deleting is asked about once, by name, and only then done. */
+    private void confirmDelete(final EventEdit.Record record, final android.app.Dialog form) {
+        try {
+            dialogBuilder()
+                    .setTitle(t("تحذف الموعد ده؟", "Delete this event?"))
+                    .setMessage(t("«" + record.title + "» هيتشال من التقويم اللي هو فيه.",
+                            "\"" + record.title + "\" is removed from the calendar it is in."))
+                    .setPositiveButton(t("أيوة، احذف", "Yes, delete"),
+                            new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int which) {
+                                    if (form != null) form.dismiss();
+                                    deleteEvent(record);
+                                }
+                            })
+                    .setNegativeButton(t("لا", "No"), null)
+                    .show();
+        } catch (Throwable error) {
+            toast(t("مش قادر أفتح السؤال", "Could not ask"));
+        }
+    }
+
+    /** Writes an edited event back, in the background, then says what the calendar did. */
+    private void saveEvent(final EventEdit.Record record, final EventDraft draft) {
+        final String[] failure = new String[1];
+        Work.submit("event-update", new Work.Job() {
+            public void run() {
+                failure[0] = EventEdit.update(MainActivity.this, record, draft);
+            }
+        }, new Work.Job() {
+            public void run() {
+                afterEventWrite(failure[0], t("اتحفظ التعديل", "The change is saved"));
+            }
+        });
+    }
+
+    /** Removes the event, in the background, then says what the calendar did. */
+    private void deleteEvent(final EventEdit.Record record) {
+        final String[] failure = new String[1];
+        Work.submit("event-delete", new Work.Job() {
+            public void run() {
+                failure[0] = EventEdit.delete(MainActivity.this, record);
+            }
+        }, new Work.Job() {
+            public void run() {
+                afterEventWrite(failure[0], t("اتحذف الموعد", "The event is deleted"));
+            }
+        });
+    }
+
+    /** One place that decides what a write that came back wrong says, and what a good one does. */
+    private void afterEventWrite(String failure, String done) {
+        if (failure != null && failure.length() > 0) {
+            say(t("التقويم مارضيش", "The calendar refused"),
+                    t("اللي رجع من التقويم: " + failure,
+                            "What the calendar returned: " + failure));
+            return;
+        }
+        CalendarCache.invalidate();
+        CalendarReader.forgetAppCalendars();
+        ReminderScheduler.scheduleEventRemindersAsync(this);
+        toast(done);
+        recreate();
     }
 
     /** A labelled text field in the app's own surface, so a form reads as a form. */

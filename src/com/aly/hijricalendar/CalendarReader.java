@@ -14,15 +14,21 @@ public final class CalendarReader {
     public static final class Event {
         public final String title;
         public final long startMillis;
+        public final long endMillis;
         public final boolean allDay;
         public final long calendarId;
         public final int color;
-        Event(String title, long startMillis, boolean allDay, long calendarId, int color) {
+        /** The row this came from: what an edit or a delete is addressed to. */
+        public final long eventId;
+        Event(String title, long startMillis, long endMillis, boolean allDay, long calendarId,
+              int color, long eventId) {
             this.title = title;
             this.startMillis = startMillis;
+            this.endMillis = endMillis;
             this.allDay = allDay;
             this.calendarId = calendarId;
             this.color = color;
+            this.eventId = eventId;
         }
     }
 
@@ -107,7 +113,8 @@ public final class CalendarReader {
             cursor = CalendarContract.Instances.query(context.getContentResolver(),
                     new String[]{CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN,
                             CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.CALENDAR_ID,
-                            CalendarContract.Instances.CALENDAR_COLOR},
+                            CalendarContract.Instances.CALENDAR_COLOR, CalendarContract.Instances.EVENT_ID,
+                            CalendarContract.Instances.END},
                     startMillis, endMillis);
             java.util.List<Long> hidden = Settings.hiddenCalendars(context);
             if (cursor != null) {
@@ -117,8 +124,8 @@ public final class CalendarReader {
                     if (hidden.contains(Long.valueOf(calendarId))) continue;
                     String title = cursor.getString(0);
                     if (title == null || title.length() == 0) continue;
-                    events.add(new Event(title, cursor.getLong(1), cursor.getInt(2) == 1, calendarId,
-                            cursor.getInt(4)));
+                    events.add(new Event(title, cursor.getLong(1), cursor.getLong(6), cursor.getInt(2) == 1,
+                            calendarId, cursor.getInt(4), cursor.getLong(5)));
                 }
             }
         } catch (Throwable ignored) {
