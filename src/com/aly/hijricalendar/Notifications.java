@@ -43,9 +43,6 @@ public final class Notifications {
      */
     private static final int SMALL_ICON = R.drawable.ic_stat_sh;
 
-    /** The card drawn once and reused: every reminder row carries the same image. */
-    private static volatile android.graphics.Bitmap markBitmap;
-
     private Notifications() {}
 
     public static void ensureChannel(Context context) {
@@ -248,19 +245,12 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            String title = item.title.length() == 0 ? (ar ? "موعد" : "Event") : item.title;
-            String line = Phrases.join(ar, when, date);
-            android.widget.RemoteViews row = row(context, title, line, tap);
-            if (row == null) builder.setStyle(new Notification.BigTextStyle().bigText(line));
             builder.setSmallIcon(SMALL_ICON)
-                    .setContentTitle(title)
-                    .setContentText(line)
+                    .setContentTitle(item.title.length() == 0 ? (ar ? "موعد" : "Event") : item.title)
+                    .setContentText(Phrases.join(ar, when, date))
+                    .setStyle(new Notification.BigTextStyle().bigText(Phrases.join(ar, when, date)))
                     .setAutoCancel(true)
                     .setContentIntent(tap);
-            if (row != null) {
-                builder.setCustomContentView(row);
-                builder.setCustomBigContentView(row);
-            }
             // two answers, and neither of them changes the calendar on one tap
             builder.addAction(ReminderReceiver.deleteAsk(context, item.eventId, id,
                     ar ? "احذف" : "Delete"));
@@ -272,62 +262,6 @@ public final class Notifications {
         } catch (Throwable error) {
             Diag.record(context, "posting an event reminder", error);
             return false;
-        }
-    }
-
-    /**
-     * The white date card, drawn here from the same two glyphs the launcher icon is built from.
-     *
-     * The row's left mark is our own image of the card, not the system's icon slot and not anything
-     * a launcher or a shade may have kept from an older build.
-     */
-    static android.graphics.Bitmap mark(Context context) {
-        android.graphics.Bitmap cached = markBitmap;
-        if (cached != null) return cached;
-        try {
-            int size = Math.max(84, Math.round(42 * context.getResources().getDisplayMetrics().density));
-            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(size, size,
-                    android.graphics.Bitmap.Config.ARGB_8888);
-            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
-            android.graphics.Paint card = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            card.setColor(0xFFFFFFFF);
-            float radius = size * 0.205f;
-            canvas.drawRoundRect(new android.graphics.RectF(0, 0, size, size), radius, radius, card);
-            glyph(canvas, context, R.drawable.ic_vword_sat, size);
-            glyph(canvas, context, R.drawable.ic_vnum_01, size);
-            markBitmap = bitmap;
-            return bitmap;
-        } catch (Throwable error) {
-            Diag.record(context, "drawing the reminder's mark", error);
-            return null;
-        }
-    }
-
-    private static void glyph(android.graphics.Canvas canvas, Context context, int id, int size) {
-        android.graphics.drawable.Drawable shape = context.getResources().getDrawable(id);
-        shape.setBounds(0, 0, size, size);
-        shape.draw(canvas);
-    }
-
-    /**
-     * The row itself: the card on the left, two lines of text beside it.
-     *
-     * Null when the layout cannot be built, so every caller can fall back to the system's own row
-     * rather than losing the notification.
-     */
-    static android.widget.RemoteViews row(Context context, String title, String text, PendingIntent tap) {
-        try {
-            android.widget.RemoteViews view =
-                    new android.widget.RemoteViews(context.getPackageName(), R.layout.notif_row);
-            view.setTextViewText(R.id.notif_row_title, title == null ? "" : title);
-            view.setTextViewText(R.id.notif_row_text, text == null ? "" : text);
-            android.graphics.Bitmap bitmap = mark(context);
-            if (bitmap != null) view.setImageViewBitmap(R.id.notif_row_icon, bitmap);
-            if (tap != null) view.setOnClickPendingIntent(R.id.notif_row, tap);
-            return view;
-        } catch (Throwable error) {
-            Diag.record(context, "building the reminder's row", error);
-            return null;
         }
     }
 
@@ -351,19 +285,14 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            String question = ar ? "تحذف «" + name + "»؟" : "Delete \"" + name + "\"?";
-            String answer = ar ? "هيتشال من التقويم اللي هو فيه، ومعاه تنبيهه. مفيش حاجة تانية هتتغير."
-                    : "It is removed from the calendar it is in, and so is its reminder. Nothing else changes.";
-            android.widget.RemoteViews row = row(context, question, answer, null);
-            if (row == null) builder.setStyle(new Notification.BigTextStyle().bigText(answer));
             builder.setSmallIcon(SMALL_ICON)
-                    .setContentTitle(question)
-                    .setContentText(answer)
+                    .setContentTitle(ar ? "تحذف «" + name + "»؟" : "Delete \"" + name + "\"?")
+                    .setContentText(ar ? "هيتشال من التقويم اللي هو فيه، ومعاه تنبيهه."
+                            : "It is removed from the calendar it is in, and so is its reminder.")
+                    .setStyle(new Notification.BigTextStyle().bigText(ar
+                            ? "هيتشال من التقويم اللي هو فيه، ومعاه تنبيهه. مفيش حاجة تانية هتتغير."
+                            : "It is removed from the calendar it is in, and so is its reminder. Nothing else changes."))
                     .setAutoCancel(true);
-            if (row != null) {
-                builder.setCustomContentView(row);
-                builder.setCustomBigContentView(row);
-            }
             builder.addAction(ReminderReceiver.deleteYes(context, record.eventId, notificationId,
                     ar ? "أيوة، احذف" : "Yes, delete"));
             builder.addAction(ReminderReceiver.leave(context, notificationId, ar ? "لا" : "No"));
@@ -417,19 +346,13 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            String heading = name.length() == 0 ? (ar ? "مفيش حذف" : "Nothing was deleted")
-                    : name + " — " + (ar ? "مفيش حذف" : "nothing was deleted");
-            android.widget.RemoteViews row = row(context, heading, message, null);
-            if (row == null) builder.setStyle(new Notification.BigTextStyle().bigText(message));
             builder.setSmallIcon(SMALL_ICON)
-                    .setContentTitle(heading)
+                    .setContentTitle(name.length() == 0 ? (ar ? "مفيش حذف" : "Nothing was deleted")
+                            : name + " — " + (ar ? "مفيش حذف" : "nothing was deleted"))
                     .setContentText(message)
+                    .setStyle(new Notification.BigTextStyle().bigText(message))
                     .setOnlyAlertOnce(true)
                     .setAutoCancel(true);
-            if (row != null) {
-                builder.setCustomContentView(row);
-                builder.setCustomBigContentView(row);
-            }
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager == null) return false;
             manager.notify(id, builder.build());

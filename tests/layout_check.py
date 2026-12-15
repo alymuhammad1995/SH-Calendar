@@ -54,12 +54,16 @@ if missing:
 enabled = ['%s_%s' % (dow, day) for dow, day, state in aliases if state == 'true']
 if enabled != ['6_01']:
     fails.append('expected only Ic6_01 enabled by default (Saturday the 1st), got %s' % enabled)
-# every alias points at an icon that exists, and every icon has its two glyphs
+# Every alias points at an icon that exists. The icon is one layer-list drawable, drawn from the
+# white card and the two glyphs, and it is deliberately not an adaptive icon: since 2.16.38 the app
+# hands the phone a finished picture and lets no mask, background layer or theme colour compose it.
 for dow, day, _ in aliases:
     icon = root / ('res/drawable/ic_cal_%s_%s.xml' % (dow, day))
     adaptive = root / ('res/drawable-anydpi-v26/ic_cal_%s_%s.xml' % (dow, day))
-    if not icon.exists() or not adaptive.exists():
+    if not icon.exists():
         fails.append('alias Ic%s_%s has no icon of its own' % (dow, day))
+    if adaptive.exists():
+        fails.append('alias Ic%s_%s still has an adaptive icon for the phone to compose' % (dow, day))
         break
 
 # The adaptive icon's foreground is a vector, so no launcher density has to scale a raster up:

@@ -39,12 +39,22 @@ if unzip -p "$APK" classes.dex | grep -aq "BigPictureStyle"; then
   echo "the apk still uses a picture style"; exit 1
 fi
 echo "one icon in the row: no setLargeIcon and no picture style in the apk"
-# The reminder row is drawn by the app, so its left mark cannot be an icon the phone kept from an
-# older build. Both halves are read back from the artifact: the layout and the call that uses it.
-unzip -l "$APK" | grep -q "res/layout/notif_row.xml" \
-  || { echo "the apk has no notif_row layout, so the row is back to the system's icon slot"; exit 1; }
-unzip -p "$APK" classes.dex | grep -aq "setCustomContentView" \
-  || { echo "the apk never sets a custom content view, so the row is not ours"; exit 1; }
-echo "the reminder row is drawn by the app: notif_row layout present and used"
+# One strip per notification: no custom content view anywhere, so the system draws its own row.
+if unzip -p "$APK" classes.dex | grep -aq "setCustomContentView"; then
+  echo "the apk sets a custom content view, which draws a second strip under the system's header"; exit 1
+fi
+# The app icon is a plain bitmap at five densities and nothing else: no adaptive icon for a phone to
+# compose with a mask, a background layer or a theme colour of its own.
+if unzip -l "$APK" | grep -q "mipmap-anydpi-v26/"; then
+  echo "an adaptive icon is still in the apk, so a phone composes the icon itself"; exit 1
+fi
+if unzip -l "$APK" | grep -q "drawable-anydpi-v26/"; then
+  echo "an adaptive alias icon is still in the apk, so a phone composes a date icon itself"; exit 1
+fi
+for D in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+  unzip -l "$APK" | grep -q "res/mipmap-$D-v4/ic_app_icon.png" \
+    || { echo "the apk has no $D app icon png"; exit 1; }
+done
+echo "one strip, and a plain bitmap app icon at five densities"
 echo "reminder, backup and update receivers are in the apk"
 echo "all checks passed"
