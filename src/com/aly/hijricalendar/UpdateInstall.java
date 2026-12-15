@@ -88,6 +88,12 @@ public final class UpdateInstall {
                             }
                         })
                 .create();
+        // The window belongs to the download while the download runs: a stray touch on the page
+        // behind it, or the back gesture, used to close it and leave the download going with
+        // nothing on screen to say so. Only the Cancel button ends it, and that button stops the
+        // download rather than hiding it.
+        progress.setCancelable(false);
+        progress.setCanceledOnTouchOutside(false);
         try {
             progress.show();
         } catch (Throwable ignored) {

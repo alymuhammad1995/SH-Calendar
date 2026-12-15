@@ -180,36 +180,38 @@ public final class SyncFlow {
         });
     }
 
-    /** Removes everything the app ever wrote, after showing what that means. */
+    /**
+     * Removes everything the app ever wrote, and asks first.
+     *
+     * The question is deliberately small and says the one thing that matters in one line: what
+     * goes. Nothing is deleted until he answers yes, and the two answers read as answers - a yes
+     * that names the act, and a no - rather than two buttons that both look like the switch he
+     * just pressed.
+     */
     public static boolean removeAll(final Activity activity, final Runnable after) {
         if (Work.busy(KEY_REMOVE)) return false;
         final int calendars = Owned.calendarCount(activity);
         final int events = Owned.eventCount(activity);
-        StringBuilder message = new StringBuilder();
-        message.append(t(activity,
-                "هيتشال كل حاجة التطبيق كتبها في تقويم التليفون: التقويمات اللي عملها، وكل المواعيد اللي جواها.",
-                "Everything the app wrote to the phone's calendars is removed: the calendars it created and every event inside them."));
-        if (events > 0 || calendars > 0) {
-            message.append("\n\n");
-            message.append(t(activity,
-                    "المسجّل عند التطبيق: " + Numerals.apply(calendars) + " تقويم، "
-                            + Numerals.apply(events) + " موعد.",
-                    "Recorded by the app: " + calendars + " calendars, " + events + " events."));
-        }
-        message.append("\n\n");
-        message.append(t(activity,
-                "أي تقويم فيه مواعيد مش بتاعة التطبيق هيتساب زي ما هو. مناسباتك المحفوظة في التطبيق مش هتتأثر.",
-                "A calendar that holds anything the app did not write is left alone. Your saved occasions are not touched."));
+        String line = calendars > 0 || events > 0
+                ? t(activity,
+                        "هيتشال " + Numerals.apply(calendars) + " تقويم و" + Numerals.apply(events)
+                                + " موعد كتبهم التطبيق. أي حاجة تانية بتتساب زي ما هي.",
+                        "This removes the " + calendars + " calendar" + (calendars == 1 ? "" : "s") + " and "
+                                + events + " event" + (events == 1 ? "" : "s") + " the app wrote. Nothing else is touched.")
+                : t(activity,
+                        "هيتشال اللي التطبيق كتبه في تقويم التليفون. أي حاجة تانية بتتساب زي ما هي.",
+                        "This removes what the app wrote to the phone's calendars. Nothing else is touched.");
 
         dialog(activity)
-                .setTitle(t(activity, "امسح كل اللي التطبيق كتبه", "Remove everything the app wrote"))
-                .setMessage(message.toString())
-                .setPositiveButton(t(activity, "امسح", "Remove"), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
-                        run(activity, after);
-                    }
-                })
-                .setNegativeButton(t(activity, "إلغاء", "Cancel"), null)
+                .setTitle(t(activity, "متأكد؟", "Are you sure?"))
+                .setMessage(line)
+                .setPositiveButton(t(activity, "أيوة، امسح", "Yes, remove"),
+                        new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int which) {
+                                run(activity, after);
+                            }
+                        })
+                .setNegativeButton(t(activity, "لا", "No"), null)
                 .show();
         return true;
     }
