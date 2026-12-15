@@ -100,24 +100,51 @@ public class AboutActivity extends Activity {
     }
 
     /**
-     * The app's own icon, from the package: the adaptive icon declared on the application element,
-     * not any of the 217 day aliases the launcher switches between.
+     * The app's fixed icon, drawn here rather than asked for: the white date tile with the weekday
+     * word and the day number, the same picture in every version.
      *
-     * The day card on the home screen changes with the date, so using it here made this card show a
-     * different picture every day. The application icon is fixed: the white date tile with the
-     * weekday word and the day number, which is what Android draws before the app has ever run and
-     * the same picture in every version.
+     * Not getApplicationIcon(): that hands back the adaptive icon already masked with the phone's
+     * own default shape, which on his phone is a circle, while his launcher draws the same icon as
+     * a rounded square. The two layers are drawn into a bitmap here instead, cropped the way a
+     * launcher crops them - the central 72dp of the 108dp canvas - and the card puts its own frame
+     * round them, so the two places agree.
      */
     private android.graphics.drawable.Drawable launcherIcon() {
+        try {
+            int px = Math.round(dp(72) * 2);        // twice the card's size, so the vectors stay sharp
+            float pxPerDp = px / 72f;               // the 72dp a launcher shows fills the bitmap
+            android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+                    px, px, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+            canvas.scale(pxPerDp, pxPerDp);
+            canvas.translate(-18f, -18f);           // 18dp of the canvas is outside the mask
+            android.graphics.Paint white = new android.graphics.Paint();
+            white.setColor(0xFFFFFFFF);
+            white.setStyle(android.graphics.Paint.Style.FILL);
+            canvas.drawRect(0f, 0f, 108f, 108f, white);   // @drawable/ic_cal_bg
+            android.graphics.drawable.Drawable face = getResources().getDrawable(R.drawable.ic_face_6_01);
+            face.setBounds(0, 0, 108, 108);               // the two glyph layers
+            face.draw(canvas);
+            return new android.graphics.drawable.BitmapDrawable(getResources(), bitmap);
+        } catch (Throwable ignored) {
+            // fall through to the package's own icon, and then to the mark in our resources
+        }
         try {
             android.graphics.drawable.Drawable icon =
                     getPackageManager().getApplicationIcon(getPackageName());
             if (icon != null) return icon;
         } catch (Throwable ignored) {
-            // fall through to the mark in the app's own resources
+            // fall through
         }
         return getResources().getDrawable(R.drawable.ic_logo);
     }
+
+    /**
+     * The corner of the card's icon, as a share of its width: the rounded square a launcher draws
+     * an adaptive icon in, 16.2 of 72. The date cards' own 22 of 48 is far rounder than this -
+     * almost a circle - which is the shape he asked to be rid of.
+     */
+    private static final float ICON_CORNER = 22.5f / 100f;
 
     /** The name, the version and the developer, centred under the launcher icon. */
     private View appCard() {
@@ -130,12 +157,12 @@ public class AboutActivity extends Activity {
         // adaptive icon carries. A mark of our own is what made this card show a picture that was
         // not the app's icon at all.
         mark.setImageDrawable(launcherIcon());
-        // The launcher rounds this tile; drawn bare in a card it would be a white square. The same
-        // corner the date cards use, 22 of 48, so it reads as the app's icon and not as a patch.
+        // The launcher's frame, drawn here: a rounded square. Clipping the bitmap keeps the shape
+        // the same on every phone, whatever shape that phone masks its own icons with.
         mark.setClipToOutline(true);
         mark.setOutlineProvider(new android.view.ViewOutlineProvider() {
             public void getOutline(android.view.View view, android.graphics.Outline outline) {
-                float r = view.getWidth() * 22f / 48f;
+                float r = view.getWidth() * ICON_CORNER;
                 outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
             }
         });
