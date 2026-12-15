@@ -53,28 +53,34 @@ public final class UpdateCheck {
         void onResult(String version, String link, int status);
     }
 
-    /** Set by the first check of this launch, so one open of the app is one request. */
-    private static boolean askedThisLaunch;
+    /**
+     * When the last request went out. A screen that rebuilds itself, or a resume a second after the
+     * last one, must not ask twice; anything longer than this is a fresh open of the app, and a
+     * fresh open always asks.
+     */
+    private static long lastAskedAt;
+    private static final long ASK_AGAIN_MS = 30000L;
 
     private UpdateCheck() {}
 
     /**
-     * The check an ordinary app start makes: one request, the first time this launch asks.
+     * The check an ordinary app start makes, with no schedule behind it.
      *
-     * Every open checks, and every open that finds a newer version says so; what is not repeated
-     * is the request itself, so a screen that rebuilds itself twice in a minute still asks GitHub
-     * once.
+     * Every time the app comes to the front it asks, and every time it finds a newer version it
+     * says so. Nothing is throttled to a day: what is not repeated is a second request within half
+     * a minute, which is one open rebuilding its own screen rather than two opens.
      */
     public static void maybeCheck(Context context, Listener listener) {
         if (!Settings.updateCheck(context)) {
             if (listener != null) listener.onResult("", "", REACHED);
             return;
         }
-        if (askedThisLaunch) {
+        long now = System.currentTimeMillis();
+        if (now - lastAskedAt < ASK_AGAIN_MS) {
             if (listener != null) listener.onResult("", "", REACHED);
             return;
         }
-        askedThisLaunch = true;
+        lastAskedAt = now;
         check(context, listener, false);
     }
 

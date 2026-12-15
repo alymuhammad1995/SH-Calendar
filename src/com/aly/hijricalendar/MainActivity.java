@@ -2515,13 +2515,18 @@ public class MainActivity extends Activity {
             recreate();
             return;
         }
-        if (!updateChecked) {
+        {
             updateChecked = true;
             // One request each time the app is opened, and a newer version is put in front of him
             // every time it is found: no day of silence between checks.
             UpdateCheck.maybeCheck(this, new UpdateCheck.Listener() {
                 public void onResult(String version, String link, int status) {
-                    if (version.length() > 0) showUpdateNotice(version, link);
+                    if (version.length() > 0) {
+                        // a fresh answer is a fresh question: the last "later" was for the screen
+                        // before this one
+                        updateAnswered = false;
+                        showUpdateNotice(version, link);
+                    }
                     // GitHub refuses after sixty requests an hour from one address. That is a fact
                     // about the check, not about his version, so he is told rather than left to
                     // think there is nothing new. Nothing retries: the next open asks again.
@@ -2822,17 +2827,17 @@ public class MainActivity extends Activity {
             allDay.setButtonTintList(android.content.res.ColorStateList.valueOf(TEAL));
             if (editing) allDay.setChecked(existing.allDay);
 
-            // the hour is said the way the phone says it
-            final boolean twentyFour = android.text.format.DateFormat.is24HourFormat(this);
-            java.util.Calendar now = java.util.Calendar.getInstance();
-            int hour24 = editing ? hourOf(existing.startMillis)
-                    : Math.min(23, now.get(java.util.Calendar.HOUR_OF_DAY) + 1);
-            int minute = editing ? minuteOf(existing.startMillis) : 0;
-
+            // The hour is his to type. A new event starts with both fields empty, and the pills
+            // below only say which half of the day it is in: they never move the number he typed.
             final EditText hourIn = fieldInput(t("الساعة", "Hour"), InputType.TYPE_CLASS_NUMBER);
             final EditText minuteIn = fieldInput(t("الدقيقة", "Minute"), InputType.TYPE_CLASS_NUMBER);
-            hourIn.setText(Numerals.apply(String.valueOf(twentyFour ? hour24 : Time12.displayHour(hour24))));
-            minuteIn.setText(Numerals.apply(minute < 10 ? "0" + minute : String.valueOf(minute)));
+            int hour24 = editing ? hourOf(existing.startMillis)
+                    : java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            if (editing) {
+                hourIn.setText(Numerals.apply(String.valueOf(Time12.displayHour(hour24))));
+                int minute = minuteOf(existing.startMillis);
+                minuteIn.setText(Numerals.apply(minute < 10 ? "0" + minute : String.valueOf(minute)));
+            }
             keepNumerals(hourIn);
             keepNumerals(minuteIn);
 
@@ -2866,41 +2871,19 @@ public class MainActivity extends Activity {
                     ViewGroup.LayoutParams.WRAP_CONTENT));
             timeRow.addView(fieldBlock(t("صباحاً/مساءً", "AM/PM"), pills));
 
-            final Runnable paintMeridiem = new Runnable() {
-                public void run() {
-                    if (twentyFour) {
-                        // the hour is the truth here, so the pills follow what is typed
-                        int typed = Numerals.parse(hourIn.getText().toString(), -1);
-                        if (typed >= 0 && typed <= 23) pm[0] = Time12.isPm(typed);
-                    }
-                    paintKind(amPill, pmPill, !pm[0]);
-                }
-            };
             amPill.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     pm[0] = false;
-                    if (twentyFour) setHour(hourIn, Numerals.parse(hourIn.getText().toString(), 0) % 12);
-                    paintMeridiem.run();
+                    paintKind(amPill, pmPill, true);
                 }
             });
             pmPill.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     pm[0] = true;
-                    if (twentyFour) {
-                        int typed = Numerals.parse(hourIn.getText().toString(), 0);
-                        if (typed < 12) setHour(hourIn, typed + 12);
-                    }
-                    paintMeridiem.run();
+                    paintKind(amPill, pmPill, false);
                 }
             });
-            hourIn.addTextChangedListener(new android.text.TextWatcher() {
-                public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
-                public void onTextChanged(CharSequence s, int start, int before, int count) { }
-                public void afterTextChanged(android.text.Editable s) {
-                    paintMeridiem.run();
-                }
-            });
-            paintMeridiem.run();
+            paintKind(amPill, pmPill, !pm[0]);
 
             LinearLayout allDayRow = new LinearLayout(this);
             allDayRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2986,33 +2969,26 @@ public class MainActivity extends Activity {
                         startMillis = formDay * 86400000L;
                         endMillis = startMillis + 86400000L;
                     } else {
-                        int typedHour;
-                        int typedMinute;
-                        try {
-                            typedHour = Numerals.parse(hourIn.getText().toString(), -1);
-                            typedMinute = Numerals.parse(minuteIn.getText().toString(), -1);
-                        } catch (Throwable bad) {
-                            toast(t("اكتب الساعة والدقيقة أرقام", "Hour and minute must be numbers"));
+                        // the hour is 1 to 12 as he typed it, and the pills decide the half of
+                        // the day; the 24-hour value exists only from here on
+                        String hourText = hourIn.getText().toString().trim();
+                        if (hourText.length() == 0) {
+                            toast(t("اكتب الساعة", "Type the hour"));
                             return;
                         }
-                        int hour;
-                        if (twentyFour) {
-                            if (typedHour < 0 || typedHour > 23) {
-                                toast(t("الساعة لازم تكون من 0 لـ 23", "The hour has to be between 0 and 23"));
-                                return;
-                            }
-                            hour = typedHour;
-                        } else {
-                            if (typedHour < 1 || typedHour > 12) {
-                                toast(t("الساعة لازم تكون من 1 لـ 12", "The hour has to be between 1 and 12"));
-                                return;
-                            }
-                            hour = Time12.to24(typedHour, pm[0]);
+                        int typedHour = Numerals.parse(hourText, -1);
+                        if (typedHour < 1 || typedHour > 12) {
+                            toast(t("الساعة من 1 لـ 12، وبعد الضهر اختار «م»",
+                                    "The hour is 1 to 12; pick PM for the afternoon"));
+                            return;
                         }
+                        String minuteText = minuteIn.getText().toString().trim();
+                        int typedMinute = minuteText.length() == 0 ? 0 : Numerals.parse(minuteText, -1);
                         if (typedMinute < 0 || typedMinute > 59) {
                             toast(t("الوقت مش صح", "That time is not valid"));
                             return;
                         }
+                        int hour = Time12.to24(typedHour, pm[0]);
                         java.util.Calendar when = java.util.Calendar.getInstance();
                         when.setTimeInMillis(formDay * 86400000L + 12 * 3600000L);
                         when.set(java.util.Calendar.HOUR_OF_DAY, hour);
@@ -3076,13 +3052,6 @@ public class MainActivity extends Activity {
             toast(t(editing ? "مش قادر أفتح الموعد" : "مش قادر أفتح الإضافة",
                     editing ? "Could not open that event" : "Could not open the form"));
         }
-    }
-
-    /** Puts an hour into its field in the app's own numerals, with the cursor after it. */
-    private void setHour(EditText field, int hour) {
-        field.setText(Numerals.apply(String.valueOf(hour)));
-        android.text.Editable text = field.getText();
-        if (text != null) field.setSelection(text.length());
     }
 
     /** Whether the phone itself is set to a 24-hour clock. */

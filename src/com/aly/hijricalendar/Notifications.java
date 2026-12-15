@@ -146,15 +146,17 @@ public final class Notifications {
     /**
      * The app's own launcher icon, as a picture.
      *
-     * A shade draws the small icon as a silhouette, and some of them draw the app's icon beside it
-     * instead of the silhouette. Handing them the launcher icon itself means both ways end up
-     * showing the mark the home screen shows.
+     * A shade draws the small icon as a silhouette, and some of them draw a picture beside it
+     * instead. Handing them the card itself means both ways end up showing the mark the home
+     * screen shows, and neither way can reach a launcher icon the phone cached years ago.
      */
     static android.graphics.Bitmap appIcon(Context context) {
         try {
+            // the notification's own card, not the launcher resource: a phone that kept an older
+            // launcher icon cached cannot reach this one
             android.graphics.drawable.Drawable drawable =
-                    context.getPackageManager().getApplicationIcon(context.getPackageName());
-            int size = Math.max(48, Math.round(48 * context.getResources().getDisplayMetrics().density));
+                    context.getResources().getDrawable(R.drawable.ic_notif_card);
+            int size = Math.max(96, Math.round(48 * context.getResources().getDisplayMetrics().density));
             android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(size, size,
                     android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);

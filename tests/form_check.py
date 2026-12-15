@@ -92,15 +92,20 @@ if "Settings.updateOffered(" not in main_text or "Update.shouldOffer(" not in ma
 if "Settings.setUpdateOffered(" not in read("UpdateCheck.java"):
     problems.append("a newer version is shown but not remembered, so a rebuild loses it")
 
-# 7. every open checks, exactly once: the day-long gate is gone, and what stops a second request
-# in the same launch is the launch flag, not a clock. The time and the version are still recorded
-# for the row that says when the app last looked.
+# 7. every open checks, with no schedule behind it: there is no day-long gate, and what stops a
+# second request is the moment of the last one, not the launch - the app asks again every time it
+# comes to the front, and says so every time it finds a newer version. The time and the version are
+# still recorded for the row that says when the app last looked.
 update_check = read("UpdateCheck.java")
 if "dueFor" in update_check or "INTERVAL_MS" in update_check:
-    problems.append("the update check still has a time gate; every open should ask once")
-if "askedThisLaunch" not in update_check or "setUpdateCheckedVersion(" not in update_check:
-    problems.append("the check is not limited to one request per launch, or does not record when "
-                    "it last looked")
+    problems.append("the update check still has a time gate; every open should ask")
+if "lastAskedAt" not in update_check or "ASK_AGAIN_MS" not in update_check:
+    problems.append("the check does not ask again on a fresh open, or does not hold off a second "
+                    "request from the same open")
+if "setUpdateCheckedVersion(" not in update_check:
+    problems.append("the check does not record when it last looked")
+if "askedThisLaunch" in update_check:
+    problems.append("the check is still held to one request per launch, so a resume never asks")
 if "rateLimited(" not in update_check or "RATE_LIMITED" not in update_check:
     problems.append("a refused check cannot be told apart from an unreachable one")
 if "HttpURLConnection" not in update_check or "new Thread(" not in update_check:
