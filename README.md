@@ -4,7 +4,7 @@ An Android Hijri calendar app: the Hijri month, the Gregorian equivalent, upcomi
 personal occasions with reminders, a Hijri/Gregorian converter, home-screen widgets, and shareable
 greeting cards.
 
-Package `com.aly.hijricalendar`. This tree is version 2.16.24 (versionCode 52).
+Package `com.aly.hijricalendar`. This tree is version 2.16.25 (versionCode 53).
 
 ## Build
 
@@ -12,7 +12,7 @@ There is no Gradle build here. The project builds directly with the Android SDK 
 keeps the toolchain to `aapt2`, `javac` and `d8`:
 
 ```sh
-./build.sh /path/to/out.apk 2.16.24 52
+./build.sh /path/to/out.apk 2.16.25 53
 ```
 
 `build.sh` expects `JAVA_HOME` and an SDK under `/downloads/android-build` with `build-tools/34.0.0`
@@ -45,8 +45,13 @@ it claims to be.
 ```
 
 Runs the plain-JVM test suite over the date engine, the greeting table, the sync planner and the
-storage codecs, then the layout and form checks, then verifies the built APK's signature and its
-launcher aliases.
+storage codecs, then the layout, form and component checks, then verifies the built APK's
+signature, its launcher aliases and the receivers the app cannot work without.
+
+The component check is the one that would have caught 2.16.14: it fails when a class in `src`
+extends a receiver, service, provider or activity and is not declared in the manifest, and when a
+declared component names no class. `build.sh` runs it too, so a release cannot be built without it,
+and `checks.sh` reads the four receivers back out of the built APK rather than trusting the source.
 
 ```sh
 ./run-tests.sh
@@ -59,7 +64,7 @@ Runs the JVM tests alone, which is the fast loop while changing logic.
 ```
 src/com/aly/hijricalendar/   the app, all of it, in plain Java with no third-party libraries
 res/                         layouts, drawables, strings, widget definitions
-tests/                       TestSuite.java (JVM checks), layout_check.py, form_check.py
+tests/                       TestSuite.java (JVM checks), layout_check.py, form_check.py, component_check.py
 hold-share/                  a desktop harness that renders share cards and widget mock-ups to PNG
 AndroidManifest.xml          the real manifest
 AndroidManifest.minimal.xml  a reduced manifest used while bisecting build problems

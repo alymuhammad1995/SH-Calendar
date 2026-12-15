@@ -26,6 +26,9 @@ if [ -f cloud.properties ]; then
   fi
 fi
 
+echo "== component check =="
+python3 tests/component_check.py "$MANIFEST"
+
 echo "== aapt2 compile =="
 $BT/aapt2 compile --dir res -o build/res.zip
 

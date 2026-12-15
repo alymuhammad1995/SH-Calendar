@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.aly.hijricalendar"
-    android:versionCode="52"
-    android:versionName="2.16.24">
+    android:versionCode="53"
+    android:versionName="2.16.25">
 
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
@@ -153,6 +153,53 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_month_greg_info" />
         </receiver>
+
+        <!--
+          The four components below carry work the screens cannot: the reminder alarm, the re-arm
+          after a reboot, the daily backup and the redraw after an update. 2.16.14 rewrote this
+          manifest for the icon aliases and dropped them, so from 2.16.14 to 2.16.24 no reminder
+          fired at all. tests/component_check.py now fails the build when a receiver or service
+          class exists in src and is not declared here, and checks.sh reads the compiled manifest
+          back out of the built APK for the same four names.
+        -->
+        <!-- The alarm's own broadcast, explicit to this class: no filter, nothing exported. -->
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="false" />
+
+        <!-- Re-arms the next reminder after anything that clears or shifts the alarm. -->
+        <receiver
+            android:name=".ReminderBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The daily write at 03:10, and its re-arm: a repeating alarm does not survive a reboot. -->
+        <receiver
+            android:name=".BackupReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="com.aly.hijricalendar.BACKUP" />
+            </intent-filter>
+        </receiver>
+
+        <!-- After an update: re-point the launcher alias and redraw every widget. -->
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <activity-alias
             android:name=".Ic0_01"
             android:targetActivity=".MainActivity"

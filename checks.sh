@@ -9,6 +9,8 @@ javac -encoding UTF-8 -d /tmp/tests-out src/com/aly/hijricalendar/HijriCal.java 
 java -cp /tmp/tests-out TestSuite
 echo "== layout and manifest checks =="
 python3 tests/layout_check.py
+echo "== component check =="
+python3 tests/component_check.py
 echo "== form checks =="
 python3 tests/form_check.py
 echo "== apk checks =="
@@ -18,4 +20,12 @@ $BT/apksigner verify "$APK" && echo "signature ok"
 COUNT=$($BT/aapt2 dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -c "E: activity-alias")
 echo "aliases in apk: $COUNT"
 test "$COUNT" -eq 217 || { echo "alias count wrong: expected 217 (7 day names x 31 days)"; exit 1; }
+# The four receivers carry work no screen does: the reminder alarm, the re-arm after a reboot,
+# the daily backup and the redraw after an update. 2.16.14 dropped them from the manifest and
+# nothing noticed for ten releases, so the built artifact is read back here, not the source.
+for NAME in ReminderReceiver ReminderBootReceiver BackupReceiver UpdateReceiver; do
+  $BT/aapt2 dump xmltree --file AndroidManifest.xml "$APK" 2>/dev/null | grep -q "\"\.$NAME\"" \
+    || { echo "the apk does not declare .$NAME, so its work never runs"; exit 1; }
+done
+echo "reminder, backup and update receivers are in the apk"
 echo "all checks passed"
