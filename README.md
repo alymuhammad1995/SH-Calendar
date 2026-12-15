@@ -4,7 +4,7 @@ An Android Hijri calendar app: the Hijri month, the Gregorian equivalent, upcomi
 personal occasions with reminders, a Hijri/Gregorian converter, home-screen widgets, and shareable
 greeting cards.
 
-Package `com.aly.hijricalendar`. This tree is version 2.16.22 (versionCode 50).
+Package `com.aly.hijricalendar`. This tree is version 2.16.23 (versionCode 51).
 
 ## Build
 
@@ -12,7 +12,7 @@ There is no Gradle build here. The project builds directly with the Android SDK 
 keeps the toolchain to `aapt2`, `javac` and `d8`:
 
 ```sh
-./build.sh /path/to/out.apk 2.16.22 50
+./build.sh /path/to/out.apk 2.16.23 51
 ```
 
 `build.sh` expects `JAVA_HOME` and an SDK under `/downloads/android-build` with `build-tools/34.0.0`

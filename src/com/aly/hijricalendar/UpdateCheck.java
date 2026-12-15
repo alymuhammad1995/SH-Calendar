@@ -94,7 +94,7 @@ public final class UpdateCheck {
         final Handler main = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() {
             public void run() {
-                final Answer answer = fetch();
+                final Answer answer = fetchOnce();
                 main.post(new Runnable() {
                     public void run() {
                         String version = Update.versionIn(answer.document);
@@ -124,7 +124,7 @@ public final class UpdateCheck {
     }
 
     /** What came back: the document, and which of the three answers it was. */
-    private static final class Answer {
+    static final class Answer {
         final String document;
         final int status;
 
@@ -135,7 +135,7 @@ public final class UpdateCheck {
     }
 
     /** The one request, and what the server said about it. */
-    private static Answer fetch() {
+    static Answer fetchOnce() {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(ENDPOINT).openConnection();

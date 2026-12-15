@@ -108,10 +108,11 @@ public final class Notifications {
             if (!allowed(context)) return;
             boolean ar = Settings.isArabic(context);
             String title = ar ? "إصدار جديد " + Numerals.apply(version) : "Version " + version + " is out";
-            String body = ar ? "اضغط عشان تنزّل النسخة الجديدة." : "Tap to get the new version.";
-            Intent open = link != null && link.length() > 0
-                    ? new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(link))
-                    : new Intent(context, MainActivity.class);
+            String body = ar ? "اضغط عشان تفتح التطبيق وتحدّثه." : "Tap to open the app and update it.";
+            // Tapping opens the app itself: the update notice there is the one that carries the
+            // download and the install, and a notification that jumps to a browser would take him
+            // out of the app he is about to update.
+            Intent open = new Intent(context, MainActivity.class);
             open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent tap = PendingIntent.getActivity(context, UPDATE_ID, open,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
