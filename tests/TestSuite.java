@@ -447,6 +447,37 @@ public class TestSuite {
         check("with no writable calendar there is no default", CalendarChoices.defaultIndex(readOnly) == -1);
         check("no calendars means no default", CalendarChoices.defaultIndex(null) == -1);
 
+        // ---- the phone holds copies of one calendar, and the list shows one row
+        java.util.List<CalendarChoices.Calendar> copies = new java.util.ArrayList<CalendarChoices.Calendar>();
+        copies.add(new CalendarChoices.Calendar(11, "\u0645\u0646\u0627\u0633\u0628\u0627\u062a\u064a", "local", 0, true,
+                CalendarChoices.ACCESS_OWNER, false));
+        copies.add(new CalendarChoices.Calendar(9, "\u0645\u0646\u0627\u0633\u0628\u0627\u062a\u064a", "local", 0, true,
+                CalendarChoices.ACCESS_OWNER, false));
+        copies.add(new CalendarChoices.Calendar(12, "Work", "me@corp.com", 0, true,
+                CalendarChoices.ACCESS_EDITOR, false));
+        java.util.Set<Long> canonical = new java.util.HashSet<Long>();
+        canonical.add(Long.valueOf(11));
+        java.util.List<CalendarChoices.Calendar> one = CalendarChoices.unique(copies, canonical);
+        check("copies of one calendar collapse to a single row", one.size() == 2);
+        check("the copy the app writes into is the row kept", one.get(0).id == 11);
+        check("with nothing recorded the oldest copy is kept", CalendarChoices.unique(copies, null).get(0).id == 9);
+        check("a calendar with its own name is not merged", one.get(1).id == 12);
+
+        // ---- the account he is signed in with is where a new event goes
+        java.util.List<CalendarChoices.Calendar> twoAccounts = new java.util.ArrayList<CalendarChoices.Calendar>();
+        twoAccounts.add(new CalendarChoices.Calendar(1, "a@b.com", "a@b.com", 0, true,
+                CalendarChoices.ACCESS_OWNER, true));
+        twoAccounts.add(new CalendarChoices.Calendar(2, "me@x.com", "me@x.com", 0, true,
+                CalendarChoices.ACCESS_OWNER, false));
+        check("the signed-in account beats the phone's primary calendar",
+                CalendarChoices.defaultIndex(twoAccounts, "me@x.com") == 1);
+        check("with no account to prefer the primary calendar still wins",
+                CalendarChoices.defaultIndex(twoAccounts, "") == 0);
+        check("a phone-only calendar is not preferred over a real account",
+                CalendarChoices.defaultIndex(twoAccounts, "local") == 0);
+        check("an account with no calendar on the phone falls back to the primary",
+                CalendarChoices.defaultIndex(twoAccounts, "gone@x.com") == 0);
+
         // ---- hidden calendars drop out of the read path
         java.util.List<Long> hidden = new java.util.ArrayList<Long>();
         hidden.add(2L);

@@ -140,29 +140,106 @@ public final class HijriCalendarSync {
         return calendarIdNamed(context, CALENDAR_NAME, accountName(context), create);
     }
 
-    /** Finds or creates a calendar with this exact display name, and records it as ours. */
-    static long calendarIdNamed(Context context, String name, String account, boolean create) {
-        lastError = "";
+    /** Whether a calendar with this display name is one of the app's own. */
+    public static boolean isAppCalendarName(String name) {
+        if (name == null) return false;
+        String trimmed = name.trim();
+        return CALENDAR_NAME.equals(trimmed) || OccasionSync.CALENDAR_NAME.equals(trimmed);
+    }
+
+    /**
+     * The calendar the app should use with this name, without creating anything.
+     *
+     * It reads every calendar and matches here rather than handing the name to the provider as a
+     * selection: a name in Arabic is exactly the kind of value a provider can fail to match, and a
+     * miss here is what made the app create a second calendar on every pass. When several copies
+     * already exist the lowest id wins, which is the oldest and the one earlier builds wrote into,
+     * and it is the same answer on every pass. A calendar the app recorded earlier is the fallback,
+     * for a row it renamed.
+     */
+    static long existingNamed(Context context, String name, String account) {
         if (name == null || name.length() == 0) return -1;
-        ContentResolver resolver = context.getContentResolver();
+        long best = -1;
+        long bestAny = -1;
         Cursor cursor = null;
         try {
-            cursor = resolver.query(CalendarContract.Calendars.CONTENT_URI,
-                    new String[]{CalendarContract.Calendars._ID},
-                    CalendarContract.Calendars.CALENDAR_DISPLAY_NAME + "=?",
-                    new String[]{name}, null);
-            if (cursor != null && cursor.moveToFirst()) return cursor.getLong(0);
+            cursor = context.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,
+                    new String[]{CalendarContract.Calendars._ID,
+                            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                            CalendarContract.Calendars.NAME,
+                            CalendarContract.Calendars.ACCOUNT_NAME},
+                    null, null, CalendarContract.Calendars._ID + " ASC");
+            while (cursor != null && cursor.moveToNext()) {
+                long id = cursor.getLong(0);
+                String display = cursor.getString(1);
+                String rowName = cursor.getString(2);
+                String rowAccount = cursor.getString(3);
+                boolean named = name.equals(trimmed(display)) || name.equals(trimmed(rowName));
+                if (!named) continue;
+                if (bestAny < 0 || id < bestAny) bestAny = id;
+                if (account != null && account.length() > 0 && account.equals(trimmed(rowAccount))) {
+                    if (best < 0 || id < best) best = id;
+                }
+            }
         } catch (Throwable error) {
             lastError = describe(error);
-            Diag.record(context, "looking for the app's calendar", error);
+            Diag.record(context, "reading the phone's calendars", error);
         } finally {
             if (cursor != null) cursor.close();
         }
+        if (best >= 0) return best;
+        if (bestAny >= 0) return bestAny;
+        // nothing on the phone matches the name any more: the row the app made earlier may have
+        // been renamed, so the id it recorded is the next best answer
+        long recorded = -1;
+        try {
+            for (OwnedLog.Record record : Owned.calendars(context)) {
+                if (!name.equals(trimmed(record.name))) continue;
+                if (record.calendarId < 0) continue;
+                if (recorded < 0 || record.calendarId < recorded) recorded = record.calendarId;
+            }
+        } catch (Throwable ignored) {
+            // no record to fall back on
+        }
+        if (recorded >= 0 && exists(context, recorded)) return recorded;
+        return -1;
+    }
+
+    private static String trimmed(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    /**
+     * Finds or creates a calendar with this exact display name, and records it as ours.
+     *
+     * Creation is guarded three ways, because a calendar that is created twice shows up as a
+     * second row in every calendar app on the phone: the lookup runs before and again inside the
+     * lock, and a copy the app has just made is removed again if the phone turns out to have had
+     * one all along.
+     */
+    static long calendarIdNamed(Context context, String name, String account, boolean create) {
+        lastError = "";
+        if (name == null || name.length() == 0) return -1;
+        long existing = existingNamed(context, name, account);
+        if (existing >= 0) return existing;
         if (!create) return -1;
         if (account == null) {
             lastError = "الحساب لسه مش متحدد";
             return -1;
         }
+        synchronized (CREATE_LOCK) {
+            existing = existingNamed(context, name, account);
+            if (existing >= 0) return existing;
+            return createNamed(context, name, account);
+        }
+    }
+
+    /** The one thread at a time that may create a calendar. */
+    private static final Object CREATE_LOCK = new Object();
+
+    /** Creates the calendar. Only ever called while holding {@link #CREATE_LOCK}. */
+    private static long createNamed(Context context, String name, String account) {
+        ContentResolver resolver = context.getContentResolver();
         try {
             String type = accountType(account);
             ContentValues values = new ContentValues();
@@ -187,7 +264,18 @@ public final class HijriCalendarSync {
                 return -1;
             }
             long id = ContentUris.parseId(created);
+            // The phone may have had a calendar with this name after all, one the lookup could not
+            // match. Keeping both is what leaves the user with a wall of identical rows, so the
+            // copy just made goes and the one that was already there stays.
+            long clash = existingNamed(context, name, account);
+            if (clash >= 0 && clash != id) {
+                Diag.note(context, "keeping one calendar named " + name,
+                        "the phone already had calendar " + clash + ", so the new copy " + id + " was removed");
+                deleteCalendar(context, account, id);
+                return clash;
+            }
             Owned.addCalendar(context, account, id, name);
+            CalendarReader.forgetAppCalendars();
             // A row that was just written can take a moment to appear in a query. Read it back
             // before claiming it is there, so a race is not reported to the user as a failure.
             for (int attempt = 0; attempt < 4 && !exists(context, id); attempt++) {
@@ -208,6 +296,27 @@ public final class HijriCalendarSync {
             lastError = describe(error);
             Diag.record(context, "creating the app's calendar", error);
             return -1;
+        }
+    }
+
+    /** Removes a calendar row the app has just created, through the sync adapter it wrote with. */
+    private static void deleteCalendar(Context context, String account, long calendarId) {
+        if (calendarId < 0) return;
+        try {
+            String type = accountType(account);
+            Uri uri = CalendarContract.Calendars.CONTENT_URI.buildUpon()
+                    .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, "true")
+                    .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_NAME, account)
+                    .appendQueryParameter(CalendarContract.Calendars.ACCOUNT_TYPE, type)
+                    .build();
+            int gone = context.getContentResolver().delete(uri,
+                    CalendarContract.Calendars._ID + "=?", new String[]{String.valueOf(calendarId)});
+            if (gone <= 0) {
+                Diag.note(context, "removing a duplicate calendar",
+                        "the phone removed nothing for calendar " + calendarId);
+            }
+        } catch (Throwable error) {
+            Diag.record(context, "removing a duplicate calendar", error);
         }
     }
 

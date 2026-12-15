@@ -55,6 +55,47 @@ public final class CalendarReader {
         return found;
     }
 
+    private static volatile java.util.Set<Long> appIds;
+    private static volatile long appIdsAt;
+
+    /**
+     * Every calendar of the app's own, by id, read from the phone and kept for a minute.
+     *
+     * It is a set rather than one id because the app has more than one calendar and, on this
+     * phone, more than one copy of each: skipping only the id the app happens to resolve would
+     * leave the copies' events on the screen. Matched by name, which is what a copy shares.
+     */
+    public static java.util.Set<Long> appCalendarIds(Context context) {
+        java.util.Set<Long> cached = appIds;
+        if (cached != null && System.currentTimeMillis() - appIdsAt < 60000L) return cached;
+        java.util.Set<Long> found = new java.util.HashSet<Long>();
+        Cursor cursor = null;
+        try {
+            cursor = context.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,
+                    new String[]{CalendarContract.Calendars._ID,
+                            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME},
+                    null, null, null);
+            while (cursor != null && cursor.moveToNext()) {
+                if (HijriCalendarSync.isAppCalendarName(cursor.getString(1))) {
+                    found.add(Long.valueOf(cursor.getLong(0)));
+                }
+            }
+        } catch (Throwable ignored) {
+            // no permission or no calendars: nothing is known to be the app's
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        appIds = found;
+        appIdsAt = System.currentTimeMillis();
+        return found;
+    }
+
+    /** Forget the set above, so a calendar the app creates is skipped on the next read. */
+    public static void forgetAppCalendars() {
+        appIds = null;
+        appIdsAt = 0;
+    }
+
     private CalendarReader() {}
 
     /** Events in a window, excluding the calendar this app writes to. */
@@ -62,7 +103,7 @@ public final class CalendarReader {
         List<Event> events = new ArrayList<Event>();
         Cursor cursor = null;
         try {
-            long own = HijriCalendarSync.ownCalendarId(context, false);
+            java.util.Set<Long> ours = appCalendarIds(context);
             cursor = CalendarContract.Instances.query(context.getContentResolver(),
                     new String[]{CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN,
                             CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.CALENDAR_ID,
@@ -72,7 +113,7 @@ public final class CalendarReader {
             if (cursor != null) {
                 while (cursor.moveToNext()) {
                     long calendarId = cursor.getLong(3);
-                    if (own >= 0 && calendarId == own) continue;
+                    if (ours.contains(Long.valueOf(calendarId))) continue;
                     if (hidden.contains(Long.valueOf(calendarId))) continue;
                     String title = cursor.getString(0);
                     if (title == null || title.length() == 0) continue;
@@ -101,7 +142,7 @@ public final class CalendarReader {
         List<Object[]> found = new ArrayList<Object[]>();
         Cursor cursor = null;
         try {
-            long own = HijriCalendarSync.ownCalendarId(context, false);
+            java.util.Set<Long> ours = appCalendarIds(context);
             java.util.List<Long> hidden = Settings.hiddenCalendars(context);
             cursor = context.getContentResolver().query(CalendarContract.Events.CONTENT_URI,
                     new String[]{CalendarContract.Events._ID, CalendarContract.Events.TITLE,
@@ -112,7 +153,7 @@ public final class CalendarReader {
                     new String[]{String.valueOf(startMillis), String.valueOf(endMillis)}, null);
             while (cursor != null && cursor.moveToNext()) {
                 long calendarId = cursor.getLong(4);
-                if (own >= 0 && calendarId == own) continue;
+                if (ours.contains(Long.valueOf(calendarId))) continue;
                 if (hidden.contains(Long.valueOf(calendarId))) continue;
                 String title = cursor.getString(1);
                 if (title == null || title.trim().length() == 0) continue;

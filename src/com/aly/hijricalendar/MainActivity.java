@@ -1943,7 +1943,7 @@ public class MainActivity extends Activity {
             kinds.addView(hTab, navParams());
             kinds.addView(gTab, navParams());
             box.addView(kinds);
-            box.addView(monthSpin);
+            box.addView(spinnerWell(monthSpin));
 
             LinearLayout dateRow = new LinearLayout(this);
             dateRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1970,7 +1970,7 @@ public class MainActivity extends Activity {
                 if (leadValues[i] == storedLead) leadIndex = i;
             }
             leadSpin.setSelection(leadIndex);
-            box.addView(leadSpin);
+            box.addView(spinnerWell(leadSpin));
 
             // The form scrolls: a dialog that shrinks under the keyboard squeezes its children
             // until one draws over the next, which is what put the name's underline under the
@@ -2689,11 +2689,14 @@ public class MainActivity extends Activity {
         }
         try {
             List<CalendarChoices.Calendar> all = CalendarCache.calendars();
-            final List<CalendarChoices.Calendar> writable = new ArrayList<CalendarChoices.Calendar>();
+            List<CalendarChoices.Calendar> canWrite = new ArrayList<CalendarChoices.Calendar>();
             for (CalendarChoices.Calendar calendar : all) {
-                if (CalendarChoices.canWrite(calendar)) writable.add(calendar);
+                if (CalendarChoices.canWrite(calendar)) canWrite.add(calendar);
             }
-            int defaultIndex = CalendarChoices.defaultIndex(writable);
+            // one row per calendar: the phone holds several copies of the app's own, and listing
+            // every copy would push his real calendars off the picker
+            final List<CalendarChoices.Calendar> writable = CalendarChoices.unique(canWrite, appCalendarIds(all));
+            int defaultIndex = CalendarChoices.defaultIndex(writable, Settings.account(this));
             if (defaultIndex < 0) {
                 toast(t("مفيش تقويم تقدر تضيف فيه مواعيد على التليفون",
                         "There is no calendar on this phone the app can add events to"));
@@ -2901,16 +2904,40 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    /** A label over a spinner sitting in the same rounded surface as a text field. */
-    private View spinnerBlock(String label, Spinner spinner) {
+    /** The ids of the app's own calendars among rows already read, for the picker's one row each. */
+    private java.util.Set<Long> appCalendarIds(List<CalendarChoices.Calendar> calendars) {
+        java.util.Set<Long> ids = new java.util.HashSet<Long>();
+        if (calendars == null) return ids;
+        for (CalendarChoices.Calendar calendar : calendars) {
+            if (HijriCalendarSync.isAppCalendarName(calendar.name)) ids.add(Long.valueOf(calendar.id));
+        }
+        return ids;
+    }
+
+    /**
+     * A spinner sitting in the same rounded surface as a text field, with the app's own chevron
+     * drawn beside it. The theme's own arrow is dropped: it comes in the theme's colour, which is
+     * not one of the app's, and it was the only grey mark left in a form.
+     */
+    private View spinnerWell(Spinner spinner) {
+        spinner.setBackground(null);
+        spinner.setPadding(dp(6), 0, dp(6), 0);
         LinearLayout well = new LinearLayout(this);
         well.setOrientation(LinearLayout.HORIZONTAL);
         well.setGravity(Gravity.CENTER_VERTICAL);
         well.setBackground(round(FIELD, 12, 0, 0));
-        well.setPadding(dp(6), dp(2), dp(6), dp(2));
-        well.addView(spinner, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        return fieldBlock(label, well);
+        well.setPadding(dp(4), dp(2), dp(10), dp(2));
+        well.addView(spinner, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView arrow = new ImageView(this);
+        arrow.setImageDrawable(new Chevron(INK3, dp(2)));
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        well.addView(arrow, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        return well;
+    }
+
+    /** A label over a spinner sitting in the same rounded surface as a text field. */
+    private View spinnerBlock(String label, Spinner spinner) {
+        return fieldBlock(label, spinnerWell(spinner));
     }
 
     /** Writes the event in the background, then says where it went. */

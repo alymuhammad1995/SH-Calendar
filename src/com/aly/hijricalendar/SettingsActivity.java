@@ -596,7 +596,13 @@ public class SettingsActivity extends Activity {
 
         List<CalendarChoices.Calendar> all = CalendarCache.calendars();
         List<Long> hidden = Settings.hiddenCalendars(this);
+        // one row per calendar: the phone holds several copies of the app's own, and forty
+        // identical rows is what the list looked like
+        java.util.Set<Long> ours = new java.util.HashSet<Long>();
         for (CalendarChoices.Calendar calendar : all) {
+            if (HijriCalendarSync.isAppCalendarName(calendar.name)) ours.add(Long.valueOf(calendar.id));
+        }
+        for (CalendarChoices.Calendar calendar : CalendarChoices.unique(all, ours)) {
             if (!CalendarChoices.canRead(calendar)) continue;
             final long id = calendar.id;
             boolean shown = !hidden.contains(Long.valueOf(id));

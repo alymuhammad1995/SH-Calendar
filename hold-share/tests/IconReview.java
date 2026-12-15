@@ -36,7 +36,7 @@ public final class IconReview {
     static final String[][] MARKS = {
             {"ic_logo", "about mark", "FFFFFF"},
             {"card_crescent", "share card crescent", "16302B"},
-            {"ic_stat_reminder", "notification", "16302B"},
+            {"ic_stat_mark", "notification", "FFFFFF"},
     };
 
     public static void main(String[] args) throws Exception {

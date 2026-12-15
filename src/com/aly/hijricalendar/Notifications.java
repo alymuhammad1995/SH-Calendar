@@ -25,6 +25,12 @@ public final class Notifications {
     private static final int MISSED_ID = 4002;
     private static final int EVENT_ID_BASE = 5000;
 
+    /**
+     * The mark on every notification, on every channel: the app's own icon, not a bell. A small
+     * icon is drawn as a silhouette, so it is the launcher's shape in one colour.
+     */
+    private static final int SMALL_ICON = R.drawable.ic_stat_mark;
+
     private Notifications() {}
 
     public static void ensureChannel(Context context) {
@@ -71,7 +77,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, BACKUP_CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(title == null || title.length() == 0
                             ? (ar ? "النسخة الاحتياطية وقفت" : "The backup stopped") : title)
                     .setContentText(ar ? "افتح الإعدادات ووصّل الحساب تاني عشان النسخة ترجع."
@@ -123,7 +129,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, UPDATE_CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(title)
                     .setContentText(body)
                     .setOnlyAlertOnce(true)
@@ -181,7 +187,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(title)
                     .setContentText(late)
                     .setStyle(new Notification.BigTextStyle().bigText(late + "\n" + lines))
@@ -219,7 +225,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(item.title.length() == 0 ? (ar ? "موعد" : "Event") : item.title)
                     .setContentText(Phrases.join(ar, when, date))
                     .setStyle(new Notification.BigTextStyle().bigText(Phrases.join(ar, when, date)))
@@ -269,7 +275,7 @@ public final class Notifications {
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                     ? new Notification.Builder(context, CHANNEL)
                     : new Notification.Builder(context);
-            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+            builder.setSmallIcon(SMALL_ICON)
                     .setContentTitle(name)
                     .setContentText(Phrases.join(ar, when, date))
                     .setStyle(new Notification.BigTextStyle().bigText(Phrases.join(ar, when, date)))
