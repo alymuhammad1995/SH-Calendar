@@ -100,24 +100,15 @@ public class AboutActivity extends Activity {
     }
 
     /**
-     * The app's real launcher icon, taken from the package rather than redrawn here.
+     * The app's own icon, from the package: the adaptive icon declared on the application element,
+     * not any of the 217 day aliases the launcher switches between.
      *
-     * The app has no launcher activity: it shows one of 217 date cards, through whichever
-     * activity-alias is enabled, so the icon on his home screen is that alias's icon. Asking the
-     * package manager for it gives exactly the picture the launcher draws, from the same vectors
-     * and with the adaptive icon's own layers, at whatever size this card asks for.
+     * The day card on the home screen changes with the date, so using it here made this card show a
+     * different picture every day. The application icon is fixed: the white date tile with the
+     * weekday word and the day number, which is what Android draws before the app has ever run and
+     * the same picture in every version.
      */
     private android.graphics.drawable.Drawable launcherIcon() {
-        String alias = IconSwitcher.shownAlias(this);
-        if (alias != null && alias.length() > 0) {
-            try {
-                android.graphics.drawable.Drawable icon = getPackageManager().getActivityIcon(
-                        new android.content.ComponentName(this, getPackageName() + "." + alias));
-                if (icon != null) return icon;
-            } catch (Throwable ignored) {
-                // fall through: the application icon is the same drawing without the day on it
-            }
-        }
         try {
             android.graphics.drawable.Drawable icon =
                     getPackageManager().getApplicationIcon(getPackageName());
@@ -139,6 +130,15 @@ public class AboutActivity extends Activity {
         // adaptive icon carries. A mark of our own is what made this card show a picture that was
         // not the app's icon at all.
         mark.setImageDrawable(launcherIcon());
+        // The launcher rounds this tile; drawn bare in a card it would be a white square. The same
+        // corner the date cards use, 22 of 48, so it reads as the app's icon and not as a patch.
+        mark.setClipToOutline(true);
+        mark.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            public void getOutline(android.view.View view, android.graphics.Outline outline) {
+                float r = view.getWidth() * 22f / 48f;
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), r);
+            }
+        });
         LinearLayout.LayoutParams markParams = new LinearLayout.LayoutParams(dp(72), dp(72));
         markParams.setMargins(0, dp(4), 0, dp(10));
         card.addView(mark, markParams);

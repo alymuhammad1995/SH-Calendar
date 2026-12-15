@@ -81,35 +81,6 @@ public final class IconSwitcher {
         return name(HijriCal.weekday(today), g[2]);
     }
 
-    /**
-     * The alias the launcher is showing right now: the app's icon on his home screen.
-     *
-     * The icon is not one drawable but 217 date cards, and the launcher reads whichever alias is
-     * enabled. The screen that wants to show the app's icon has to ask for that same alias, or it
-     * shows a picture the launcher never draws.
-     */
-    public static String shownAlias(Context context) {
-        PackageManager pm = context.getPackageManager();
-        String last = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_LAST, "");
-        if (last != null && last.length() > 0 && explicitlyEnabled(pm, context, last)) return last;
-        for (String alias : ALL) {
-            if (explicitlyEnabled(pm, context, alias)) return alias;
-        }
-        if (last != null && last.length() > 0) return last;
-        return wanted(context);
-    }
-
-    private static boolean explicitlyEnabled(PackageManager pm, Context context, String alias) {
-        try {
-            return pm.getComponentEnabledSetting(new ComponentName(context.getPackageName(),
-                    "com.aly.hijricalendar." + alias))
-                    == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-        } catch (Throwable error) {
-            return false;
-        }
-    }
-
     /** Performs a recorded change. Only ever called with none of our screens started. */
     private static void apply(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
