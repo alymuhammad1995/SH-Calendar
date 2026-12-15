@@ -8,6 +8,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 
+import java.util.List;
+
 /**
  * The reminder notification and the channel it lives in. The channel is the user's switch:
  * silencing or lowering it in Android settings silences the app, without touching the app.
@@ -20,6 +22,7 @@ public final class Notifications {
     private static final int UPDATE_ID = 4601;
     private static final int BACKUP_ID = 4501;
     private static final int ID_BASE = 4000;
+    private static final int MISSED_ID = 4002;
 
     private Notifications() {}
 
@@ -142,11 +145,71 @@ public final class Notifications {
         return manager == null || manager.areNotificationsEnabled();
     }
 
-    /** Posts one reminder. Tapping it opens that day in the app. */
-    public static void show(Context context, Reminders.Item item) {
+    /**
+     * One notification for reminders whose moment passed while the app was not running: newest
+     * first, the count in the title, and every line marked late rather than dressed up as on time.
+     * One, never a burst, because a phone that was off for a week must not rain notifications.
+     */
+    public static boolean showMissed(Context context, List<Reminders.Item> items) {
         try {
             ensureChannel(context);
-            if (!allowed(context)) return;
+            if (!allowed(context) || items == null || items.isEmpty()) return false;
+            boolean ar = Settings.isArabic(context);
+            int count = items.size();
+            String title = count == 1
+                    ? (ar ? "تذكير فاتك" : "You missed a reminder")
+                    : (ar ? "فاتوك " + Numerals.apply(count) + " تذكيرات" : "You missed " + count + " reminders");
+            StringBuilder lines = new StringBuilder();
+            for (int i = 0; i < items.size() && i < 5; i++) {
+                if (lines.length() > 0) lines.append('\n');
+                lines.append("• ").append(ar ? items.get(i).nameAr : items.get(i).nameEn)
+                        .append(" — ").append(dateOf(context, items.get(i), ar));
+            }
+            if (count > 5) {
+                lines.append('\n').append(ar
+                        ? "و" + Numerals.apply(count - 5) + " غيرهم" : "and " + (count - 5) + " more");
+            }
+            String late = ar ? "فات وقتهم والتطبيق كان مقفول." : "Their time passed while the app was closed.";
+
+            Intent open = new Intent(context, MainActivity.class);
+            open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            open.putExtra("day", items.get(0).realDay);
+            PendingIntent tap = PendingIntent.getActivity(context, MISSED_ID, open,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(context, CHANNEL)
+                    : new Notification.Builder(context);
+            builder.setSmallIcon(R.drawable.ic_stat_reminder)
+                    .setContentTitle(title)
+                    .setContentText(late)
+                    .setStyle(new Notification.BigTextStyle().bigText(late + "\n" + lines))
+                    .setOnlyAlertOnce(true)
+                    .setAutoCancel(true)
+                    .setContentIntent(tap);
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager == null) return false;
+            manager.notify(MISSED_ID, builder.build());
+            return true;
+        } catch (Throwable error) {
+            Diag.record(context, "saying what was missed", error);
+            return false;
+        }
+    }
+
+    /** One date, the same rule the row uses: religious occasions read Hijri, everything else Gregorian. */
+    static String dateOf(Context context, Reminders.Item item, boolean arabic) {
+        int[] h = HijriCal.fromDayNumber(item.realDay + Settings.adjust(context));
+        int[] g = HijriCal.dayNumberToGreg(item.realDay);
+        if (h == null || g == null) return "";
+        return item.hijri ? HijriCal.formatHijri(h, arabic) : HijriCal.formatGreg(g, arabic);
+    }
+
+    /** Posts one reminder. Tapping it opens that day in the app. True when it actually posted. */
+    public static boolean show(Context context, Reminders.Item item) {
+        try {
+            ensureChannel(context);
+            if (!allowed(context)) return false;
             boolean ar = Settings.isArabic(context);
             String name = ar ? item.nameAr : item.nameEn;
             String when = Reminders.when(item.remindDay, item.realDay, ar);
@@ -175,9 +238,12 @@ public final class Notifications {
                     .setAutoCancel(true)
                     .setContentIntent(tap);
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (manager != null) manager.notify(ID_BASE + (Reminders.notificationId(item) & 0xFFFF), builder.build());
+            if (manager == null) return false;
+            manager.notify(ID_BASE + (Reminders.notificationId(item) & 0xFFFF), builder.build());
+            return true;
         } catch (Throwable error) {
             Diag.record(context, "posting a reminder", error);
+            return false;
         }
     }
 }

@@ -19,6 +19,7 @@ import com.aly.hijricalendar.SyncTruth;
 import com.aly.hijricalendar.DateFields;
 import com.aly.hijricalendar.DisplayDate;
 import com.aly.hijricalendar.Reminders;
+import com.aly.hijricalendar.ReminderLedger;
 import com.aly.hijricalendar.Greetings;
 import com.aly.hijricalendar.Update;
 import com.aly.hijricalendar.Layouts;
@@ -1047,7 +1048,79 @@ public class TestSuite {
                 "" + Reminders.due(targets, 1, 95, 105).size());
     }
 
+    /**
+     * The catch-up rule: which reminders were missed, that nothing delivered is ever replayed,
+     * and how long a delivery is remembered.
+     */
+    static void catchUpTests() {
+        java.util.List<Reminders.Target> targets = new java.util.ArrayList<Reminders.Target>();
+        targets.add(new Reminders.Target("occ-a", 100, "أ", "A", -1, true));   // reminder day 99
+        targets.add(new Reminders.Target("mine-b", 104, "ب", "B", 3, false));  // reminder day 101
+        targets.add(new Reminders.Target("occ-c", 98, "ج", "C", -1, true));    // reminder day 97
+
+        java.util.List<Reminders.Item> missed = Reminders.missed(targets, 1, 97, 103, "");
+        check("every undelivered reminder in the window is found", missed.size() == 3, "n=" + missed.size());
+        check("the newest missed reminder comes first", missed.get(0).remindDay == 101, "first=" + missed.get(0).remindDay);
+        check("the oldest missed reminder comes last", missed.get(2).remindDay == 97, "last=" + missed.get(2).remindDay);
+
+        Reminders.Item newest = missed.get(0);
+        String token = ReminderLedger.token(newest);
+        String ledger = ReminderLedger.mark("", token, 103);
+        check("a delivered reminder is remembered", ReminderLedger.has(ledger, token), ledger);
+        check("a delivered reminder is never offered again",
+                Reminders.missed(targets, 1, 97, 103, ledger).size() == 2, "");
+        check("another day on the same occasion is another reminder",
+                !ReminderLedger.has(ledger, newest.key + "@" + (newest.remindDay + 1)), "");
+
+        String pruned = ReminderLedger.mark("occ-a@10\nocc-b@96", "occ-c@103", 103);
+        check("an entry older than the keep window is dropped", !pruned.contains("occ-a@10"), pruned);
+        check("an entry inside the keep window is kept", pruned.contains("occ-b@96"), pruned);
+        check("the new entry is written", pruned.contains("occ-c@103"), pruned);
+
+        StringBuilder many = new StringBuilder();
+        for (int i = 0; i < 400; i++) {
+            if (i > 0) many.append('\n');
+            many.append("k").append(i).append("@102");
+        }
+        String capped = ReminderLedger.mark(many.toString(), "last@103", 103);
+        int lines = capped.split("\n").length;
+        check("the ledger is capped", lines <= ReminderLedger.MAX_ENTRIES + 1, "lines=" + lines);
+        check("the newest entry survives the cap", capped.contains("last@103"), "");
+
+        String weird = ReminderLedger.mark("not-a-day", "x@103", 103);
+        check("an entry with no day in it is kept rather than dropped", weird.contains("not-a-day"), weird);
+        check("an empty ledger holds nothing", !ReminderLedger.has("", "a@1"), "");
+        check("marking into an empty ledger works", ReminderLedger.mark(null, "a@1", 1).equals("a@1"), "");
+        check("a window with nothing in it says nothing", Reminders.missed(targets, 1, 200, 210, "").isEmpty(), "");
+        // the window: what has passed, what is still to come today, and what is too old to say
+        long now = Reminders.moment(1000, 9, 30);
+        java.util.List<Reminders.Item> past = Reminders.missed(
+                java.util.Arrays.asList(new Reminders.Target("a", 1001, "\u0623", "A"),   // reminder day 1000
+                        new Reminders.Target("b", 1002, "\u0628", "B"),                   // reminder day 1001
+                        new Reminders.Target("c", 999, "\u062c", "C")),                   // reminder day 998
+                1, 990, 1002, "");
+        java.util.List<Reminders.Item> late = Reminders.late(past, now, now - 3 * 86400000L, 9, 0);
+        check("everything inside the window that has passed is late", late.size() == 2, "n=" + late.size());
+        check("the newest late reminder is today's", late.get(0).remindDay == 1000, "day=" + late.get(0).remindDay);
+        check("the one from two days ago is still inside a three day window",
+                late.get(1).remindDay == 998, "day=" + late.get(1).remindDay);
+        check("a reminder later today is not late yet",
+                Reminders.late(past, now, now - 3600000L, 21, 0).isEmpty(), "");
+        check("a reminder older than the window is not said",
+                Reminders.late(past, now, now - 600000L, 9, 0).isEmpty(), "");
+        check("a moment is the same instant it was asked for",
+                Reminders.moment(1000, 9, 0) == Reminders.moment(1000, 9, 0), "");
+        check("a later hour is a later moment",
+                Reminders.moment(1000, 10, 0) > Reminders.moment(1000, 9, 0), "");
+        check("a later day is a later moment",
+                Reminders.moment(1001, 9, 0) > Reminders.moment(1000, 9, 0), "");
+        check("a reminder whose lead removes it is not missed",
+                Reminders.missed(java.util.Arrays.asList(new Reminders.Target("x", 200, "س", "X", Reminders.NO_REMINDER)),
+                        1, 190, 210, "").isEmpty(), "");
+    }
+
     public static void main(String[] args) {
+        catchUpTests();
         greetingTests();
         updateTests();
         layoutTests();

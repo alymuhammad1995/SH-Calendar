@@ -23,6 +23,11 @@ public final class ReminderScheduler {
 
     static final int REQUEST = 7100;
     private static final int HORIZON_DAYS = 40;
+    /**
+     * How far back a reminder can be caught up. Three days covers a weekend with the phone off
+     * and a long flight, and stops a reminder from months ago from arriving as if it were news.
+     */
+    static final int CATCH_UP_DAYS = 3;
     private static final long DAY_MS = 86400000L;
 
     private ReminderScheduler() {}
@@ -88,12 +93,7 @@ public final class ReminderScheduler {
 
     /** The wall-clock millisecond of a given hour on a given real day, in the phone's own zone. */
     static long atLocal(int realDay, int hour, int minute) {
-        int[] g = HijriCal.dayNumberToGreg(realDay);
-        if (g == null) return -1;
-        Calendar moment = Calendar.getInstance();
-        moment.set(g[0], g[1] - 1, g[2], hour, minute, 0);
-        moment.set(Calendar.MILLISECOND, 0);
-        return moment.getTimeInMillis();
+        return Reminders.moment(realDay, hour, minute);
     }
 
     /**
@@ -163,16 +163,62 @@ public final class ReminderScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    /** Posts every reminder that belongs to one day. Called from the receiver. */
+    /**
+     * Posts every reminder that belongs to one day. Called from the receiver, and records each one
+     * as delivered so the catch-up below never repeats it.
+     */
     static void fireDay(Context context, int remindDay) {
         try {
             int today = Settings.todayReal();
+            String ledger = Settings.remindersFired(context);
             for (Reminders.Item item : Reminders.due(targets(context, today), Settings.reminderLead(context),
                     remindDay, remindDay + 1)) {
-                Notifications.show(context, item);
+                if (Notifications.show(context, item)) {
+                    ledger = ReminderLedger.mark(ledger, ReminderLedger.token(item), today);
+                }
             }
+            Settings.setRemindersFired(context, ledger);
         } catch (Throwable error) {
             Diag.record(context, "showing a reminder", error);
         }
+    }
+
+    /**
+     * Reminders whose moment passed while the app was not running. Nothing fires them: the alarm
+     * for that day is gone, so without this they are simply lost. One notification, marked late,
+     * and everything it names is recorded as delivered.
+     */
+    static void catchUpNow(Context context) {
+        try {
+            if (!Settings.remindersOn(context)) return;
+            if (!Notifications.allowed(context)) return;
+            int today = Settings.todayReal();
+            long now = System.currentTimeMillis();
+            // never reach back past the moment reminders were switched on: before that nothing
+            // was armed, so nothing was missed
+            long earliest = Math.max(now - CATCH_UP_DAYS * DAY_MS, Settings.remindersOnAt(context));
+            List<Reminders.Item> late = Reminders.late(
+                    Reminders.missed(targets(context, today), Settings.reminderLead(context),
+                            today - CATCH_UP_DAYS, today + 1, Settings.remindersFired(context)),
+                    now, earliest, Settings.reminderHour(context), Settings.reminderMinute(context));
+            if (late.isEmpty()) return;
+            if (!Notifications.showMissed(context, late)) return;
+            String ledger = Settings.remindersFired(context);
+            for (Reminders.Item item : late) {
+                ledger = ReminderLedger.mark(ledger, ReminderLedger.token(item), today);
+            }
+            Settings.setRemindersFired(context, ledger);
+        } catch (Throwable error) {
+            Diag.record(context, "catching up on missed reminders", error);
+        }
+    }
+
+    /** The catch-up, queued off the thread that called it. Safe to call on every app open. */
+    public static void catchUp(final Context context) {
+        Work.submit("reminder-catchup", new Work.Job() {
+            public void run() {
+                catchUpNow(context);
+            }
+        }, null);
     }
 }

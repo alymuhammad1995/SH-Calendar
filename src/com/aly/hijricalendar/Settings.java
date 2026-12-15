@@ -28,6 +28,8 @@ public final class Settings {
     private static final String KEY_HOUR = "reminder_hour";
     private static final String KEY_MINUTE = "reminder_minute";
     private static final String KEY_LEADS = "occasion_leads";
+    private static final String KEY_REMINDERS_FIRED = "reminders_fired";
+    private static final String KEY_REMINDERS_ON_AT = "reminders_on_at";
     private static final String KEY_NOTIF_ASKED = "notification_asked";
     private static final String KEY_SYNC_STATE = "sync_state";
     private static final String KEY_SYNC_REASON = "sync_reason";
@@ -362,9 +364,28 @@ public final class Settings {
         return prefs(context).getBoolean(KEY_REMINDERS, false);
     }
 
+    /** The reminders already delivered, as tokens from {@link ReminderLedger}. */
+    public static String remindersFired(Context context) {
+        return prefs(context).getString(KEY_REMINDERS_FIRED, "");
+    }
+
+    public static void setRemindersFired(Context context, String ledger) {
+        prefs(context).edit().putString(KEY_REMINDERS_FIRED, ledger == null ? "" : ledger).apply();
+    }
+
     public static void setRemindersOn(Context context, boolean on) {
-        prefs(context).edit().putBoolean(KEY_REMINDERS, on).apply();
+        SharedPreferences.Editor edit = prefs(context).edit().putBoolean(KEY_REMINDERS, on);
+        if (on) edit.putLong(KEY_REMINDERS_ON_AT, System.currentTimeMillis());
+        edit.apply();
         bump(context);
+    }
+
+    /**
+     * When reminders were last switched on. The catch-up never reaches back past this, so turning
+     * reminders on does not report days that were never armed in the first place.
+     */
+    public static long remindersOnAt(Context context) {
+        return prefs(context).getLong(KEY_REMINDERS_ON_AT, 0L);
     }
 
     /** How many days before an occasion the reminder comes, unless that occasion says otherwise. */

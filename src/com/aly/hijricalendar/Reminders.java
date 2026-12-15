@@ -112,6 +112,52 @@ public final class Reminders {
         return out;
     }
 
+    /**
+     * Every reminder whose day falls in [fromDay, toDay) that was never delivered, newest first.
+     *
+     * This is the catch-up: a reminder whose moment passed while the phone was off has no alarm
+     * left to fire, so it is found here instead and said out loud, once, marked as late.
+     */
+    public static List<Item> missed(List<Target> targets, int leadDays, int fromDay, int toDay, String ledger) {
+        List<Item> due = due(targets, leadDays, fromDay, toDay);
+        List<Item> out = new ArrayList<Item>();
+        for (Item item : due) {
+            if (ReminderLedger.has(ledger, ReminderLedger.token(item))) continue;
+            out.add(item);
+        }
+        Collections.reverse(out);
+        return out;
+    }
+
+    /**
+     * The wall-clock millisecond of a given hour on a given real day, in the phone's own zone.
+     * Pure arithmetic, so the catch-up's window can be tested without a phone.
+     */
+    public static long moment(int realDay, int hour, int minute) {
+        int[] g = HijriCal.dayNumberToGreg(realDay);
+        if (g == null) return -1;
+        java.util.Calendar at = java.util.Calendar.getInstance();
+        at.set(g[0], g[1] - 1, g[2], hour, minute, 0);
+        at.set(java.util.Calendar.MILLISECOND, 0);
+        return at.getTimeInMillis();
+    }
+
+    /**
+     * The reminders whose moment has already passed and is not older than {@code sinceMillis}:
+     * what a catch-up may say out loud. Everything here is late by definition, which is why it is
+     * said as late rather than presented as on time.
+     */
+    public static List<Item> late(List<Item> items, long nowMillis, long sinceMillis, int hour, int minute) {
+        List<Item> out = new ArrayList<Item>();
+        if (items == null) return out;
+        for (Item item : items) {
+            long at = moment(item.remindDay, hour, minute);
+            if (at <= 0 || at > nowMillis || at < sinceMillis) continue;
+            out.add(item);
+        }
+        return out;
+    }
+
     /** A stable notification id: the same occasion on the same reminder day never doubles up. */
     public static int notificationId(Item item) {
         return (item.key + "@" + item.remindDay).hashCode();

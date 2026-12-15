@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.aly.hijricalendar"
-    android:versionCode="53"
-    android:versionName="2.16.25">
+    android:versionCode="54"
+    android:versionName="2.16.26">
 
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- A reminder here is a local alarm, not a message from a server: if the phone is allowed
+         to close the app in the background, nothing wakes it back up and the reminder is lost. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- The account backup is the only thing that touches the network. Normal permission, no prompt. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- the update downloads its own APK and hands it to the system installer -->

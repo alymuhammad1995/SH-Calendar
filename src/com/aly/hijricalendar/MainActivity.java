@@ -281,6 +281,7 @@ public class MainActivity extends Activity {
         // Arm the rebuild gate with the settings this screen was actually built from.
         gate = new RecreateGate(Settings.generation(this));
         Notifications.ensureChannel(this);
+        ReminderScheduler.catchUp(this);
         ReminderScheduler.reschedule(this);
         Backup.schedule(this);
         Backup.ensureFresh(this);

@@ -39,6 +39,9 @@ public class SettingsActivity extends Activity {
     private boolean dark;
     private AlertDialog countryDialog;
     private AlertDialog accountDialog;
+    /** The battery state this screen was built from, so a return from the system can refresh it. */
+    private boolean batteryExemptAtBuild;
+    private boolean batteryBuilt;
     private boolean rebuiltForData;
     private ScrollView pageScroll;
     /**
@@ -854,6 +857,20 @@ public class SettingsActivity extends Activity {
         });
         box.addView(row(R.drawable.ic_set_bell, t("وقت التنبيه", "Reminder time"), time));
 
+        // A reminder here is a local alarm, so a phone that is allowed to close the app can lose
+        // it silently. This row is the state, not a one-off prompt: it reads the real answer every
+        // time the screen is built, and stops asking once the answer is yes.
+        boolean exempt = Battery.exempt(this);
+        TextView power = chip(exempt ? t("مسموح", "Allowed") : t("مقفول", "Blocked"), exempt);
+        power.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { askBattery(); }
+        });
+        box.addView(row(R.drawable.ic_set_warning, t("من غير ما التليفون يقفل التطبيق", "Keep the phone from closing the app"), power));
+        box.addView(note(t("على vivo كمان: فعّل «تشغيل تلقائي» وخلّي التطبيق «بدون قيود».",
+                "On vivo as well: turn on Auto-start and set the app to No restrictions.")));
+        batteryExemptAtBuild = exempt;
+        batteryBuilt = true;
+
         if (!Settings.remindersOn(this)) {
             box.addView(note(t("التنبيهات متوقفة. لما تشغّلها هنطلب إذن الإشعارات مرة واحدة بس.",
                     "Reminders are off. Turning them on asks for the notification permission once.")));
@@ -907,6 +924,45 @@ public class SettingsActivity extends Activity {
         Settings.setRemindersOn(this, true);
         ReminderScheduler.reschedule(this);
         rebuild();
+        promptBattery();
+    }
+
+    /** Sends the user to the system's own ask, or says it is already done. */
+    private void askBattery() {
+        if (Battery.exempt(this)) {
+            toast(t("التطبيق مستثنى خلاص من توفير الطاقة.", "The app is already exempt from battery optimisation."));
+            return;
+        }
+        try {
+            startActivity(Battery.request(this));
+        } catch (Throwable noDirectAsk) {
+            try {
+                startActivity(Battery.list());
+            } catch (Throwable nothingOpened) {
+                toast(t("مش قادر أفتح إعدادات البطارية", "Could not open the battery settings"));
+            }
+        }
+    }
+
+    /**
+     * The moment reminders are turned on is the moment the exemption matters, so it is asked for
+     * here rather than left buried in a row further down the screen.
+     */
+    private void promptBattery() {
+        if (Battery.exempt(this)) return;
+        new AlertDialog.Builder(this, dark
+                ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle(t("التنبيهات محتاجة إذن البطارية", "Reminders need the battery exemption"))
+                .setMessage(t("من غير الإذن ده التليفون ممكن يقفل التطبيق في الخلفية والتذكير يضيع. على vivo كمان فعّل «تشغيل تلقائي» وخلّي التطبيق «بدون قيود».",
+                        "Without it the phone can close the app in the background and a reminder is lost. On vivo also turn on auto-start and set the app to no restrictions."))
+                .setPositiveButton(t("افتح الإعدادات", "Open settings"), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        askBattery();
+                    }
+                })
+                .setNegativeButton(t("بعدين", "Later"), null)
+                .show();
     }
 
     private View locationSection() {
@@ -1479,6 +1535,13 @@ public class SettingsActivity extends Activity {
 
     private void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // coming back from the system's battery screen: show the new answer, do not keep asking
+        if (batteryBuilt && batteryExemptAtBuild != Battery.exempt(this)) rebuild();
     }
 
     @Override
