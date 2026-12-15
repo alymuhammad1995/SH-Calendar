@@ -123,20 +123,43 @@ public class ReminderReceiver extends BroadcastReceiver {
         }, "event-delete-ask").start();
     }
 
-    /** "Yes, delete": the event goes from the calendar it lives in, and so does its reminder. */
+    /**
+     * "Yes, delete": the event goes from the calendar it lives in, and so does its reminder.
+     *
+     * Every answer ends in the slot the question was asked in. The question used to stay on screen
+     * when the calendar refused, with the reason posted somewhere else, so a tap that was refused
+     * and a tap that did nothing looked the same from the shade.
+     */
     private void confirmDelete(Context context, final Intent intent) {
         final PendingResult pending = goAsync();
         final Context app = context.getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
+                int notificationId = intent.getIntExtra("notificationId", 0);
+                String title = "";
                 try {
                     long eventId = intent.getLongExtra("eventId", -1);
-                    int notificationId = intent.getIntExtra("notificationId", 0);
+                    if (eventId < 0) {
+                        answer(app, notificationId, title, Notifications.PROBLEM_UNREADABLE,
+                                "the answer carried no event id");
+                        return;
+                    }
                     EventEdit.Record record = EventEdit.read(app, eventId);
-                    String failure = record.failure != null ? record.failure : EventEdit.delete(app, record);
+                    title = record.title;
+                    if (record.failure != null) {
+                        answer(app, notificationId, title, Notifications.PROBLEM_UNREADABLE,
+                                record.failure);
+                        return;
+                    }
+                    String failure = EventEdit.delete(app, record);
+                    if (failure == null && EventEdit.exists(app, eventId)) {
+                        // the provider said it deleted rows and the row is still there: say that,
+                        // rather than telling him it went
+                        failure = "the event is still in the calendar after the delete";
+                    }
                     if (failure != null) {
-                        Notifications.showEventProblem(app, record.title,
-                                Notifications.PROBLEM_REFUSED, failure);
+                        answer(app, notificationId, title, Notifications.PROBLEM_REFUSED,
+                                failure + calendar(app, record));
                         return;
                     }
                     NotificationManager manager =
@@ -145,13 +168,27 @@ public class ReminderReceiver extends BroadcastReceiver {
                     // the event is gone, so nothing is armed for it again, and its reminder rows
                     // went with the row
                     ReminderScheduler.scheduleEventRemindersAsync(app);
+                    // the screen, if it is open, is watching the calendar and redraws itself
                     CalendarCache.invalidate();
                 } catch (Throwable error) {
                     Diag.record(app, "deleting an event from its notification", error);
+                    answer(app, notificationId, title, Notifications.PROBLEM_REFUSED,
+                            String.valueOf(error.getMessage()));
                 } finally {
                     pending.finish();
                 }
             }
         }, "event-delete").start();
+    }
+
+    /** Which calendar the event sits in, so a refusal names the calendar and not just a code. */
+    private static String calendar(Context app, EventEdit.Record record) {
+        if (record == null || record.calendarName == null || record.calendarName.length() == 0) return "";
+        return " (in \"" + record.calendarName + "\")";
+    }
+
+    /** Puts the answer where the question was, so a tap never looks like it did nothing. */
+    private static void answer(Context app, int notificationId, String title, int problem, String reason) {
+        Notifications.showEventProblem(app, notificationId, title, problem, reason);
     }
 }

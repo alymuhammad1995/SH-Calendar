@@ -33,6 +33,11 @@ public final class CalendarCache {
     private static volatile long at;
     private static volatile int version;
     private static volatile boolean loaded;
+    /** Bumped by every invalidate(), so a read that started before a write cannot pass for fresh. */
+    private static volatile int generation;
+    private static volatile boolean loading;
+    /** The callers waiting for the read that is running now, in the order they asked. */
+    private static final List<Runnable> waiting = new ArrayList<Runnable>();
 
     private CalendarCache() {}
 
@@ -48,10 +53,19 @@ public final class CalendarCache {
         return calendars;
     }
 
-    /** Forget the snapshot so the next screen asks the provider again, after a write. */
+    /**
+     * Forget the snapshot so the next screen asks the provider again, after a write.
+     *
+     * The generation goes up with it. A read that was already running when the write landed read the
+     * calendar from before that write, so it must not be stored as the fresh truth: it is thrown away
+     * and the read is made again.
+     */
     public static void invalidate() {
-        loaded = false;
-        at = 0;
+        synchronized (waiting) {
+            generation++;
+            loaded = false;
+            at = 0;
+        }
     }
 
     /** The day a real event belongs to, in the rule described above. */
@@ -98,33 +112,108 @@ public final class CalendarCache {
         return out;
     }
 
-    /** Loads calendars and the events in [wantFrom, wantTo) in the background, then runs ready. */
+    /**
+     * Loads calendars and the events in [wantFrom, wantTo) in the background, then runs ready.
+     *
+     * Two things here are what make a redraw after a write actually show the write. A caller that
+     * asks while a read is already running is queued rather than dropped, because a dropped caller
+     * is a screen that never hears that new data arrived. And a read that overlapped an
+     * invalidate() is discarded and made again, because it read the calendar from before the write.
+     */
     public static void ensure(final Context context, final int wantFrom, final int wantTo, final Runnable ready) {
-        if (loaded && fromDay <= wantFrom && toDay >= wantTo && System.currentTimeMillis() - at < FRESH_MS) {
-            Work.post(ready);
+        List<Runnable> runNow;
+        synchronized (waiting) {
+            if (ready != null) waiting.add(ready);
+            if (loading) return;                 // the read that is running answers these callers
+            if (loaded && fromDay <= wantFrom && toDay >= wantTo
+                    && System.currentTimeMillis() - at < FRESH_MS) {
+                runNow = drain();
+            } else {
+                loading = true;
+                runNow = null;
+            }
+        }
+        if (runNow != null) {
+            postAll(runNow);
             return;
         }
-        Work.submit("calendar-cache", new Work.Job() {
+        final int mine = generation;
+        final Loaded into = new Loaded();
+        final Context app = context == null ? null : context.getApplicationContext();
+        final Context reader = app == null ? context : app;
+        boolean started = Work.submit("calendar-cache", new Work.Job() {
             public void run() {
-                List<CalendarChoices.Calendar> found = CalendarReader.calendars(context);
-                List<CalendarReader.Event> foundEvents = new ArrayList<CalendarReader.Event>();
-                if (Settings.showEvents(context) && HijriCalendarSync.hasRead(context)) {
-                    foundEvents = CalendarReader.between(context, startOfDay(wantFrom), startOfDay(wantTo));
+                into.calendars = CalendarReader.calendars(reader);
+                List<CalendarReader.Event> found = new ArrayList<CalendarReader.Event>();
+                if (Settings.showEvents(reader) && HijriCalendarSync.hasRead(reader)) {
+                    found = CalendarReader.between(reader, startOfDay(wantFrom), startOfDay(wantTo));
                 }
-                calendars = found;
-                events = foundEvents;
+                into.events = found;
+            }
+        }, new Work.Job() {
+            public void run() {
+                finish(context, into, wantFrom, wantTo, mine);
+            }
+        });
+        if (!started) {
+            // a read under this key is already in flight: keep the callers and try again shortly
+            synchronized (waiting) {
+                loading = false;
+            }
+            Work.delay(150L, new Runnable() {
+                public void run() {
+                    ensure(context, wantFrom, wantTo, null);
+                }
+            });
+        }
+    }
+
+    /** What one read found, carried from the background thread to the screen. */
+    private static final class Loaded {
+        List<CalendarChoices.Calendar> calendars;
+        List<CalendarReader.Event> events;
+    }
+
+    /** Stores one read, or throws it away when a write landed while it was running. */
+    private static void finish(Context context, Loaded into, int wantFrom, int wantTo, int mine) {
+        List<Runnable> runNow;
+        boolean stale;
+        synchronized (waiting) {
+            loading = false;
+            stale = mine != generation;
+            if (!stale) {
+                calendars = into == null || into.calendars == null
+                        ? new ArrayList<CalendarChoices.Calendar>() : into.calendars;
+                events = into == null || into.events == null
+                        ? new ArrayList<CalendarReader.Event>() : into.events;
                 fromDay = wantFrom;
                 toDay = wantTo;
                 at = System.currentTimeMillis();
                 loaded = true;
-                Work.post(new Work.Job() {
-                    public void run() {
-                        version++;
-                        if (ready != null) ready.run();
-                    }
-                });
             }
-        }, null);
+            runNow = stale ? null : drain();
+        }
+        if (stale) {
+            // the read overlapped a write: ask again, and answer the callers with that answer
+            ensure(context, wantFrom, wantTo, null);
+            return;
+        }
+        version++;
+        postAll(runNow);
+    }
+
+    /** Takes the waiting callers out of the queue. Called with the lock held. */
+    private static List<Runnable> drain() {
+        List<Runnable> out = new ArrayList<Runnable>(waiting);
+        waiting.clear();
+        return out;
+    }
+
+    private static void postAll(List<Runnable> ready) {
+        if (ready == null) return;
+        for (final Runnable one : ready) {
+            Work.post(one);
+        }
     }
 
     /** The moment local midnight starts a given real day, in the phone's own zone. */

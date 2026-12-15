@@ -308,6 +308,24 @@ public final class Notifications {
 
     /** What the app says when the delete cannot happen, or the calendar refused it. */
     public static boolean showEventProblem(Context context, String title, int problem, String reason) {
+        return problemNotification(context, PROBLEM_ID, title, problem, reason);
+    }
+
+    /**
+     * The same answer, in the slot the question was asked in.
+     *
+     * A refused delete used to leave the question sitting there and put the reason in a second
+     * notification somewhere else, so a tap that the calendar refused looked exactly like a tap
+     * that did nothing. Answering in the same slot means the question always turns into its answer.
+     */
+    public static boolean showEventProblem(Context context, int notificationId, String title,
+                                           int problem, String reason) {
+        return problemNotification(context, notificationId > 0 ? notificationId : PROBLEM_ID,
+                title, problem, reason);
+    }
+
+    private static boolean problemNotification(Context context, int id, String title, int problem,
+                                               String reason) {
         try {
             ensureChannel(context);
             if (!allowed(context)) return false;
@@ -337,7 +355,7 @@ public final class Notifications {
                     .setAutoCancel(true);
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager == null) return false;
-            manager.notify(PROBLEM_ID, builder.build());
+            manager.notify(id, builder.build());
             return true;
         } catch (Throwable error) {
             Diag.record(context, "saying why an event was not deleted", error);

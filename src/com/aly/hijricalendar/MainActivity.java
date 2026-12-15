@@ -115,6 +115,12 @@ public class MainActivity extends Activity {
     private AlertDialog accountDialog;
     private int dataVersionAtBuild;
     private boolean rebuiltForData;
+    /** Where the events card is drawn, so a reload can replace it without rebuilding the screen. */
+    private LinearLayout eventsSlot;
+    /** Watches the phone's calendar while this screen is in front, so another app's change lands. */
+    private android.database.ContentObserver calendarWatcher;
+    private boolean refreshQueued;
+    private boolean startedOnce;
     private boolean countryPrompted;
     private boolean restoreOffered;
     private AlertDialog updateDialog;
@@ -230,7 +236,9 @@ public class MainActivity extends Activity {
         page.addView(titleBlock());
         page.addView(todayCard());
         page.addView(monthCard());
-        if (Settings.showEvents(this) && HijriCalendarSync.hasRead(this)) page.addView(eventsCard());
+        eventsSlot = new LinearLayout(this);
+        eventsSlot.setOrientation(LinearLayout.VERTICAL);
+        page.addView(eventsSlot);
         page.addView(converterCard());
         page.addView(searchCard());
         page.addView(personalCard());
@@ -275,6 +283,7 @@ public class MainActivity extends Activity {
             detectCountry(true);
         }
         loadEvents();
+        renderEventsCard();
         renderMonth();
         initConverterValues();
         updateConverter();
@@ -324,10 +333,95 @@ public class MainActivity extends Activity {
         if (CalendarCache.covers(monthStart, monthStart + length)) return;
         CalendarCache.ensure(this, from, to, new Runnable() {
             public void run() {
-                loadEvents();
-                renderMonth();
+                renderData();
             }
         });
+    }
+
+    /**
+     * Draws everything that comes from the calendar out of the snapshot in memory: the month grid,
+     * the list, and the events card. One entry point, so a load that lands redraws all of it.
+     */
+    private void renderData() {
+        loadEvents();
+        renderEventsCard();
+        renderMonth();
+    }
+
+    /**
+     * Draws the events card again from the snapshot in memory.
+     *
+     * The card used to be built once, when the screen was built. A reload that landed afterwards
+     * redrew the month and left the card holding the values it was born with, so an edited event
+     * kept its old title and a deleted one stayed on the card until the whole screen was rebuilt.
+     */
+    private void renderEventsCard() {
+        if (eventsSlot == null) return;
+        try {
+            eventsSlot.removeAllViews();
+            if (!Settings.showEvents(this) || !HijriCalendarSync.hasRead(this)) return;
+            eventsSlot.addView(eventsCard());
+        } catch (Throwable error) {
+            Diag.record(this, "drawing the events card", error);
+        }
+    }
+
+    /**
+     * Reads the calendar again and draws it in place, after a write or after someone else changed
+     * the calendar.
+     *
+     * A write does not rebuild the screen any more. A rebuild draws from the cache that is in
+     * memory at that moment, which is the cache from before the write, so the screen came back
+     * showing the old values and only a fresh start showed the new ones.
+     */
+    private void refreshFromProvider() {
+        CalendarCache.invalidate();
+        CalendarReader.forgetAppCalendars();
+        renderData();
+    }
+
+    /**
+     * Watches the phone's calendar while this screen is in front.
+     *
+     * Nothing used to watch it, so a change made in another calendar app never reached this screen:
+     * the snapshot in memory was still valid by its own clock and the screen had no reason to ask.
+     */
+    private void watchCalendar() {
+        if (calendarWatcher != null) return;
+        try {
+            calendarWatcher = new android.database.ContentObserver(
+                    new android.os.Handler(android.os.Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    // his own write and another app's write both land here, and one redraw answers
+                    // both: several rows changing at once is still one question for the provider
+                    if (refreshQueued) return;
+                    refreshQueued = true;
+                    Work.delay(350L, new Runnable() {
+                        public void run() {
+                            refreshQueued = false;
+                            refreshFromProvider();
+                        }
+                    });
+                }
+            };
+            android.content.ContentResolver resolver = getContentResolver();
+            resolver.registerContentObserver(CalendarContract.Events.CONTENT_URI, true, calendarWatcher);
+            resolver.registerContentObserver(CalendarContract.Calendars.CONTENT_URI, true, calendarWatcher);
+            resolver.registerContentObserver(CalendarContract.Reminders.CONTENT_URI, true, calendarWatcher);
+        } catch (Throwable error) {
+            Diag.record(this, "watching the calendar", error);
+        }
+    }
+
+    private void unwatchCalendar() {
+        if (calendarWatcher == null) return;
+        try {
+            getContentResolver().unregisterContentObserver(calendarWatcher);
+        } catch (Throwable ignored) {
+            // a watcher that cannot be removed goes with the screen
+        }
+        calendarWatcher = null;
     }
 
     /** Never leave a blank screen: any failure shows a readable message and a retry. */
@@ -2495,11 +2589,17 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         IconSwitcher.screenStarted();
+        watchCalendar();
+        // Coming back to a screen that was in the background is the one moment it can be behind
+        // without anything on it having changed: the calendar may have been edited elsewhere.
+        if (startedOnce) refreshFromProvider();
+        startedOnce = true;
     }
 
     @Override
     protected void onStop() {
         super.onStop();
+        unwatchCalendar();
         IconSwitcher.screenStopped(this);
     }
 
@@ -3128,11 +3228,9 @@ public class MainActivity extends Activity {
                             "What the calendar returned: " + failure));
             return;
         }
-        CalendarCache.invalidate();
-        CalendarReader.forgetAppCalendars();
         ReminderScheduler.scheduleEventRemindersAsync(this);
         toast(done);
-        recreate();
+        refreshFromProvider();
     }
 
     /** A labelled text field in the app's own surface, so a form reads as a form. */
@@ -3211,11 +3309,10 @@ public class MainActivity extends Activity {
                     toast(t("حصلت مشكلة، الموعد ماتضافش", "Something went wrong, the event was not added"));
                     return;
                 }
-                CalendarCache.invalidate();
                 // the event carries its own reminder now, so arm that alarm straight away
                 ReminderScheduler.scheduleEventRemindersAsync(MainActivity.this);
                 toast(t("اتضاف في " + where[0], "Added to " + where[0]));
-                recreate();
+                refreshFromProvider();
             }
         });
     }

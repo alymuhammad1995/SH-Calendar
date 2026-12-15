@@ -31,6 +31,8 @@ public final class EventEdit {
         public long endMillis;
         public boolean allDay;
         public long calendarId = -1;
+        /** The calendar's own name, so a refusal can say which calendar refused. */
+        public String calendarName = "";
         public int reminderMinutes = EventDraft.NO_REMINDER;
         public boolean recurring;
         public boolean writable;
@@ -82,6 +84,7 @@ public final class EventEdit {
         }
         record.reminderMinutes = reminderOf(context, eventId);
         record.writable = writable(context, record.calendarId);
+        record.calendarName = nameOf(context, record.calendarId);
         return record;
     }
 
@@ -114,6 +117,16 @@ public final class EventEdit {
         return false;
     }
 
+    /** The calendar's own name, or an empty string when it cannot be read. */
+    static String nameOf(Context context, long calendarId) {
+        for (CalendarChoices.Calendar calendar : CalendarReader.calendars(context)) {
+            if (calendar.id == calendarId) {
+                return calendar.name == null ? "" : calendar.name;
+            }
+        }
+        return "";
+    }
+
     /** Writes the form's answers back to the event's own row. Null on success. */
     public static String update(Context context, Record record, EventDraft draft) {
         if (record == null || record.eventId < 0) return "the event is not known";
@@ -139,16 +152,43 @@ public final class EventEdit {
         }
     }
 
-    /** Removes the event, and with it every reminder the calendar holds for it. */
+    /**
+     * Removes the event, and with it every reminder the calendar holds for it.
+     *
+     * Two ways of asking, because a provider that answers zero to an id-addressed delete still
+     * deletes by selection, and one of the two is what a calendar actually honours. A delete that
+     * returns rows is then checked against the calendar itself: the caller is told the event is
+     * gone only when it is gone.
+     */
     public static String delete(Context context, Record record) {
         if (record == null || record.eventId < 0) return "the event is not known";
         try {
             Uri target = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, record.eventId);
             int rows = context.getContentResolver().delete(target, null, null);
+            if (rows <= 0) {
+                rows = context.getContentResolver().delete(CalendarContract.Events.CONTENT_URI,
+                        CalendarContract.Events._ID + "=?", new String[]{String.valueOf(record.eventId)});
+            }
             if (rows <= 0) return "the calendar removed nothing";
             return null;
         } catch (Throwable error) {
             return String.valueOf(error.getMessage());
+        }
+    }
+
+    /** Whether the event's row is still in the calendar: the check that a delete really happened. */
+    public static boolean exists(Context context, long eventId) {
+        Cursor cursor = null;
+        try {
+            cursor = context.getContentResolver().query(CalendarContract.Events.CONTENT_URI,
+                    new String[]{CalendarContract.Events._ID},
+                    CalendarContract.Events._ID + "=?", new String[]{String.valueOf(eventId)}, null);
+            return cursor != null && cursor.moveToFirst();
+        } catch (Throwable ignored) {
+            // a row that cannot be read back is not evidence that it is still there
+            return false;
+        } finally {
+            if (cursor != null) cursor.close();
         }
     }
 
