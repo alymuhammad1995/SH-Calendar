@@ -111,20 +111,27 @@ public class AboutActivity extends Activity {
      */
     private android.graphics.drawable.Drawable launcherIcon() {
         try {
-            int px = Math.round(dp(72) * 2);        // twice the card's size, so the vectors stay sharp
-            float pxPerDp = px / 72f;               // the 72dp a launcher shows fills the bitmap
+            // Everything here is in pixels, and Drawable.setBounds takes pixels too. Scaling the
+            // canvas and then handing the layers 108 as if it were a pixel size is what drew the
+            // artwork at its own 108dp size inside a 72dp tile: 1.5x too large, with the top of
+            // the word outside the tile. Composite at the canvas's real pixel size, then crop.
+            int tile = Math.round(dp(72) * 2);          // the tile, twice the card's size
+            int canvasPx = Math.round(tile * 108f / 72f);   // the adaptive icon's own canvas
+            int offset = Math.round((canvasPx - tile) / 2f); // the 18dp a launcher crops away
             android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
-                    px, px, android.graphics.Bitmap.Config.ARGB_8888);
+                    tile, tile, android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
-            canvas.scale(pxPerDp, pxPerDp);
-            canvas.translate(-18f, -18f);           // 18dp of the canvas is outside the mask
-            android.graphics.Paint white = new android.graphics.Paint();
-            white.setColor(0xFFFFFFFF);
-            white.setStyle(android.graphics.Paint.Style.FILL);
-            canvas.drawRect(0f, 0f, 108f, 108f, white);   // @drawable/ic_cal_bg
-            android.graphics.drawable.Drawable face = getResources().getDrawable(R.drawable.ic_face_6_01);
-            face.setBounds(0, 0, 108, 108);               // the two glyph layers
-            face.draw(canvas);
+            canvas.drawColor(0xFFFFFFFF);              // @drawable/ic_cal_bg, the white tile
+            canvas.translate(-offset, -offset);
+            // The two glyph layers drawn one by one rather than through the layer-list: a vector
+            // scales to the bounds it is given, with no gravity and no intrinsic size in the way,
+            // so the size on the canvas is exactly the size asked for.
+            android.graphics.drawable.Drawable word = getResources().getDrawable(R.drawable.ic_vword_sat);
+            android.graphics.drawable.Drawable number = getResources().getDrawable(R.drawable.ic_vnum_01);
+            word.setBounds(0, 0, canvasPx, canvasPx);
+            number.setBounds(0, 0, canvasPx, canvasPx);
+            word.draw(canvas);
+            number.draw(canvas);
             return new android.graphics.drawable.BitmapDrawable(getResources(), bitmap);
         } catch (Throwable ignored) {
             // fall through to the package's own icon, and then to the mark in our resources
