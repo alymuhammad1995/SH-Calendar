@@ -92,11 +92,21 @@ if "Settings.updateOffered(" not in main_text or "Update.shouldOffer(" not in ma
 if "Settings.setUpdateOffered(" not in read("UpdateCheck.java"):
     problems.append("a newer version is shown but not remembered, so a rebuild loses it")
 
-# 7. the daily stamp records which version spent the day, so a new build checks on its first open
+# 7. every open checks, exactly once: the day-long gate is gone, and what stops a second request
+# in the same launch is the launch flag, not a clock. The time and the version are still recorded
+# for the row that says when the app last looked.
 update_check = read("UpdateCheck.java")
-if "Update.dueFor(" not in update_check or "setUpdateCheckedVersion(" not in update_check:
-    problems.append("the check does not record the installed version, so an install waits out the "
-                    "previous version's day")
+if "dueFor" in update_check or "INTERVAL_MS" in update_check:
+    problems.append("the update check still has a time gate; every open should ask once")
+if "askedThisLaunch" not in update_check or "setUpdateCheckedVersion(" not in update_check:
+    problems.append("the check is not limited to one request per launch, or does not record when "
+                    "it last looked")
+if "rateLimited(" not in update_check or "RATE_LIMITED" not in update_check:
+    problems.append("a refused check cannot be told apart from an unreachable one")
+if "HttpURLConnection" not in update_check or "new Thread(" not in update_check:
+    problems.append("the check does not run off the UI thread as a single request")
+if "Service" in update_check or "AlarmManager" in update_check:
+    problems.append("the update check must not run from the background")
 
 # 8. the update notice takes its light or dark from the app's own rule, not from the phone alone:
 # reading the phone's mode is what put the dialog in the wrong theme whenever the app's choice and
@@ -105,8 +115,10 @@ if "Update.dueFor(" not in update_check or "setUpdateCheckedVersion(" not in upd
 if "AppTheme.dark(" not in update_check:
     problems.append("the update notice does not ask the app which theme it is in")
 settings_text = read("SettingsActivity.java")
-if "reached" not in settings_text:
-    problems.append("the manual check cannot tell a failure from being up to date")
+if "UpdateCheck.UNREACHABLE" not in settings_text or "UpdateCheck.RATE_LIMITED" not in settings_text:
+    problems.append("the manual check cannot tell a failure or a refusal from being up to date")
+if "UpdateCheck.RATE_LIMITED" not in main_text:
+    problems.append("a refused check on the home screen is not reported to him")
 
 # 9. the blue covers the name only: the words around it are ordinary text, so the line is painted
 # as one string with two colours rather than handed a single colour for the whole sentence.

@@ -10,9 +10,13 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Asks where the newest version is published, and says something only when there is something to
- * say. One request a day at most, on a thread of its own, and a failure is silence rather than an
- * error in his face: an update check that cannot reach the network is not his problem.
+ * Asks where the newest version is published: one request each time the app is opened, on a thread
+ * of its own, and the answer goes in front of him whenever there is something to say.
+ *
+ * One request per app open, never a loop and never from the background: a calendar app has no
+ * reason to spend his battery, or the server's allowance, on a check he did not open. GitHub
+ * answers sixty of these an hour for one address and then refuses, and a refusal is reported as
+ * itself rather than hidden, so "I could not look" is never read as "there is nothing new".
  */
 public final class UpdateCheck {
 
@@ -29,33 +33,52 @@ public final class UpdateCheck {
     public static final String ENDPOINT =
             "https://api.github.com/repos/alymuhammad1995/SH-Calendar/releases/latest";
 
+    /** The server answered. */
+    public static final int REACHED = 0;
+
+    /** No answer at all: no network, or the request never completed. */
+    public static final int UNREACHABLE = 1;
+
+    /** The server refused this request for now: too many requests from this address. */
+    public static final int RATE_LIMITED = 2;
+
     /**
      * What the caller hears back. Version and link are empty when there is nothing to show.
      *
-     * reached says whether the server answered at all: a check that could not get through must not
-     * be reported as "you are on the latest version", which is a claim the app has not earned.
+     * status says what the server did, because the three answers are three different facts: a
+     * check that never got through, or one the server refused, must not be reported as "you are on
+     * the latest version", which is a claim the app has not earned.
      */
     public interface Listener {
-        void onResult(String version, String link, boolean reached);
+        void onResult(String version, String link, int status);
     }
+
+    /** Set by the first check of this launch, so one open of the app is one request. */
+    private static boolean askedThisLaunch;
 
     private UpdateCheck() {}
 
-    /** Checks only when it is due, which is what every ordinary app start uses. */
+    /**
+     * The check an ordinary app start makes: one request, the first time this launch asks.
+     *
+     * Every open checks, and every open that finds a newer version says so; what is not repeated
+     * is the request itself, so a screen that rebuilds itself twice in a minute still asks GitHub
+     * once.
+     */
     public static void maybeCheck(Context context, Listener listener) {
         if (!Settings.updateCheck(context)) {
-            if (listener != null) listener.onResult("", "", true);
+            if (listener != null) listener.onResult("", "", REACHED);
             return;
         }
-        if (!Update.dueFor(Settings.updateCheckedAt(context), Settings.updateCheckedVersion(context),
-                versionName(context), System.currentTimeMillis())) {
-            if (listener != null) listener.onResult("", "", true);
+        if (askedThisLaunch) {
+            if (listener != null) listener.onResult("", "", REACHED);
             return;
         }
+        askedThisLaunch = true;
         check(context, listener, false);
     }
 
-    /** Checks now, whatever the clock says, for the button in settings. */
+    /** Checks now, whatever this launch has already asked, for the button in settings. */
     public static void checkNow(Context context, Listener listener) {
         check(context, listener, true);
     }
@@ -71,21 +94,18 @@ public final class UpdateCheck {
         final Handler main = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() {
             public void run() {
-                final String document = fetch();
+                final Answer answer = fetch();
                 main.post(new Runnable() {
                     public void run() {
-                        String version = Update.versionIn(document);
-                        String link = Update.linkIn(document);
-                        boolean reached = document.length() > 0;
-                        // a check that never reached the server does not count as a check, so the
-                        // next app start tries again instead of waiting a whole day
-                        if (reached) {
+                        String version = Update.versionIn(answer.document);
+                        String link = Update.linkIn(answer.document);
+                        // the time is recorded for the row that says when the app last looked; a
+                        // check the server refused is not one the app can claim it made
+                        if (answer.status == REACHED) {
                             Settings.setUpdateCheckedAt(app, System.currentTimeMillis());
                             Settings.setUpdateCheckedVersion(app, current);
                         }
-                        // every open is told about a newer version until it is installed; the
-                        // only question left is whether the server named one at all
-                        boolean report = Update.reports(version, current);
+                        boolean report = answer.status == REACHED && Update.reports(version, current);
                         // the finding is kept, not just shown: a dialog can not outlive the screen
                         // it was shown on, and every screen here rebuilds itself at some point
                         if (report) Settings.setUpdateOffered(app, version, link);
@@ -93,8 +113,7 @@ public final class UpdateCheck {
                         // answered on the screen he asked it from
                         if (report && !manual) Notifications.showUpdate(app, version, link);
                         if (listener != null) {
-                            if (report) listener.onResult(version, link, reached);
-                            else listener.onResult("", "", reached);
+                            listener.onResult(report ? version : "", report ? link : "", answer.status);
                         }
                     }
                 });
@@ -102,8 +121,19 @@ public final class UpdateCheck {
         }, "update-check").start();
     }
 
-    /** The document, or "" when the request did not get an answer worth reading. */
-    private static String fetch() {
+    /** What came back: the document, and which of the three answers it was. */
+    private static final class Answer {
+        final String document;
+        final int status;
+
+        Answer(String document, int status) {
+            this.document = document;
+            this.status = status;
+        }
+    }
+
+    /** The one request, and what the server said about it. */
+    private static Answer fetch() {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(ENDPOINT).openConnection();
@@ -112,16 +142,22 @@ public final class UpdateCheck {
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("User-Agent", "HijriCalendar");
             int code = connection.getResponseCode();
-            if (code < 200 || code >= 300) return "";
+            // Read before the body: a refused request has no body worth reading, and the headers
+            // are what tell a spent allowance apart from a plain refusal.
+            if (Update.rateLimited(code, connection.getHeaderField("X-RateLimit-Remaining"),
+                    connection.getHeaderField("Retry-After"))) {
+                return new Answer("", RATE_LIMITED);
+            }
+            if (code < 200 || code >= 300) return new Answer("", UNREACHABLE);
             InputStream in = connection.getInputStream();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[4096];
             int read;
             while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
             in.close();
-            return out.toString("UTF-8");
+            return new Answer(out.toString("UTF-8"), REACHED);
         } catch (Throwable error) {
-            return "";
+            return new Answer("", UNREACHABLE);
         } finally {
             if (connection != null) connection.disconnect();
         }

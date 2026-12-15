@@ -1132,8 +1132,8 @@ public class SettingsActivity extends Activity {
                         rebuild();
                     }
                 })));
-        box.addView(note(t("بيتحقق مرة واحدة في اليوم، والتنزيل من صفحة الإصدار في المتصفح.",
-                "Checks once a day, and the download happens on the release page in your browser.")));
+        box.addView(note(t("بيتحقق كل مرة تفتح التطبيق، والتنزيل من صفحة الإصدار في المتصفح.",
+                "Checks every time the app opens, and the download happens on the release page in your browser.")));
         // A switch that is off is the reason no notice ever appears by itself, so the screen says
         // so instead of leaving him to wonder why the app never mentions a new version.
         if (!Settings.updateCheck(this)) {
@@ -1146,9 +1146,18 @@ public class SettingsActivity extends Activity {
     /** Checks on demand and says what it found, without leaving the screen. */
     private void checkUpdatesNow() {
         UpdateCheck.checkNow(this, new UpdateCheck.Listener() {
-            public void onResult(String version, String link, boolean reached) {
+            public void onResult(String version, String link, int status) {
                 if (isFinishing() || isDestroyed()) return;
-                if (!reached) {
+                if (status == UpdateCheck.RATE_LIMITED) {
+                    // Refused, not empty: GitHub stops answering after sixty requests an hour from
+                    // one address. Saying so is the only honest answer, and nothing retries.
+                    android.widget.Toast.makeText(SettingsActivity.this,
+                            t("جيت هوب رافض طلبات التحديث دلوقتي (حد أقصى للطلبات في الساعة). جرّب تاني بعد شوية.",
+                                    "GitHub is refusing update checks right now (hourly request limit). Try again in a while."),
+                            android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (status == UpdateCheck.UNREACHABLE) {
                     // Nothing was asked and nothing answered, so there is nothing to say about
                     // versions: claiming "you are on the latest" here was a claim the app had not
                     // earned, and it is what hid a published update from him.

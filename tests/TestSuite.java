@@ -71,22 +71,16 @@ public class TestSuite {
         check("a version file link is read", Update.linkIn("{\"url\":\"https://x/y\"}").equals("https://x/y"), "");
         check("a missing field is empty", Update.versionIn("{}").length() == 0, "");
         check("junk does not throw", Update.versionIn("not json at all").length() == 0, "");
-        check("the first check is due", Update.due(0, 1000L), "");
-        check("an hour later is not due", !Update.due(1000L, 1000L + 3600000L), "");
-        check("a day later is due", Update.due(1000L, 1000L + Update.INTERVAL_MS), "");
-        check("a clock that went backwards is due", Update.due(2000L, 1000L), "");
-        // A new build checks on its first open, rather than waiting out the day the version
-        // before it already spent.
-        check("the same version an hour later is not due",
-                !Update.dueFor(1000L, "2.16.10", "2.16.10", 1000L + 3600000L), "");
-        check("a newly installed version is due at once",
-                Update.dueFor(1000L, "2.16.9", "2.16.10", 1000L + 60000L), "");
-        check("the same version a day later is due",
-                Update.dueFor(1000L, "2.16.10", "2.16.10", 1000L + Update.INTERVAL_MS), "");
-        check("a check that never recorded its version is due",
-                Update.dueFor(1000L, "", "2.16.10", 1000L + 60000L), "");
-        check("the first check on a fresh install is due",
-                Update.dueFor(0L, "", "2.16.10", 1000L), "");
+        // The check runs on every open now, so what is left to get right is what the server said:
+        // a spent hourly allowance is its own answer, and it must not read as "nothing new".
+        check("a plain answer is not a refusal", !Update.rateLimited(200, null, null), "");
+        check("a spent allowance on a 403 is a refusal", Update.rateLimited(403, "0", null), "");
+        check("an allowance with room left is not a refusal", !Update.rateLimited(403, "12", null), "");
+        check("a 403 with a retry-after is a refusal", Update.rateLimited(403, null, "60"), "");
+        check("a plain 403 is not a refusal by itself", !Update.rateLimited(403, null, null), "");
+        check("a 429 is a refusal", Update.rateLimited(429, null, null), "");
+        check("a 404 is not a refusal", !Update.rateLimited(404, null, null), "");
+        check("a refusal is not read as a version", Update.versionIn("").length() == 0, "");
 
         // The notice is remembered while it is unanswered, and it keeps coming back until the
         // update is installed: only the installed version can silence it.

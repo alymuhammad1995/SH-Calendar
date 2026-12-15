@@ -2487,13 +2487,20 @@ public class MainActivity extends Activity {
         }
         if (!updateChecked) {
             updateChecked = true;
-            // one quiet request a day at most: it says something only when there is a newer version
+            // One request each time the app is opened, and a newer version is put in front of him
+            // every time it is found: no day of silence between checks.
             UpdateCheck.maybeCheck(this, new UpdateCheck.Listener() {
-                public void onResult(String version, String link, boolean reached) {
+                public void onResult(String version, String link, int status) {
                     if (version.length() > 0) showUpdateNotice(version, link);
-                    // a request that never got through is not a check: the next resume tries
-                    // again instead of the day being spent on a failure
-                    if (!reached) updateChecked = false;
+                    // GitHub refuses after sixty requests an hour from one address. That is a fact
+                    // about the check, not about his version, so he is told rather than left to
+                    // think there is nothing new. Nothing retries: the next open asks again.
+                    if (status == UpdateCheck.RATE_LIMITED) {
+                        Toast.makeText(MainActivity.this,
+                                t("جيت هوب رافض طلبات التحديث دلوقتي. جرّب تفتح التطبيق تاني بعد شوية.",
+                                        "GitHub is refusing update checks right now. Open the app again in a while."),
+                                Toast.LENGTH_LONG).show();
+                    }
                 }
             });
         }

@@ -14,9 +14,6 @@ public final class Update {
 
     private Update() {}
 
-    /** A day between checks, which is often enough for a calendar app and quiet the rest of the time. */
-    public static final long INTERVAL_MS = 24L * 60L * 60L * 1000L;
-
     /**
      * The version numbers of a version string, in order: "v2.16.6 (34)" reads as 2, 16, 6.
      * Anything that is not a digit starts a new number only after a separator, so a build number in
@@ -79,25 +76,19 @@ public final class Update {
         return isNewer(version, current);
     }
 
-    /** Whether enough time has passed since the last check. */
-    public static boolean due(long lastCheckAt, long now) {
-        if (lastCheckAt <= 0) return true;
-        if (now < lastCheckAt) return true;
-        return now - lastCheckAt >= INTERVAL_MS;
-    }
-
     /**
-     * Whether a check is due, given also which version spent the day that was last recorded.
+     * Whether the server refused the request because too many were made from this address.
      *
-     * A new build checks on its first open: the day the version before it already used is not his
-     * day. Without this, installing right after an update left the app silent until tomorrow, and a
-     * fresh install could not show a notice until the day was out.
+     * GitHub answers sixty of these an hour for one address, and then says no: 429 outright, or a
+     * 403 that carries either a spent budget in X-RateLimit-Remaining or a Retry-After. That is not
+     * the same fact as "you are on the latest version" and not the same fact as "no network", so
+     * the app tells him which one it is instead of going quiet or trying again in a loop.
      */
-    public static boolean dueFor(long lastCheckAt, String stampedVersion, String current, long now) {
-        String stamped = stampedVersion == null ? "" : stampedVersion;
-        String installed = current == null ? "" : current;
-        if (!stamped.equals(installed)) return true;
-        return due(lastCheckAt, now);
+    public static boolean rateLimited(int code, String remaining, String retryAfter) {
+        if (code == 429) return true;
+        if (code != 403) return false;
+        if (remaining != null && "0".equals(remaining.trim())) return true;
+        return retryAfter != null && retryAfter.trim().length() > 0;
     }
 
     /**
